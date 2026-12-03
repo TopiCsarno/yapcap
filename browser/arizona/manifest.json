@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "YapCap Arizona Dashboard",
+  "description": "Reads Arizona AI Assistant usage when requested from the YapCap applet.",
+  "version": "0.1.0",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://ai-assistant.responsibleai.arizona.edu/*"
+  ],
+  "background": {
+    "scripts": ["worker.js"],
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/yapcap/arizona/*"],
+      "js": ["launch.js"]
+    }
+  ]
+}

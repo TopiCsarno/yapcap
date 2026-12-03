@@ -75,7 +75,9 @@ pub fn prepare_account_facts(
 }
 
 pub fn toggle_account_selection(provider: ProviderId, config: &mut Config, account_id: &str) {
-    let ids = config.selected_account_ids_mut(provider);
+    let Some(ids) = config.selected_account_ids_mut(provider) else {
+        return;
+    };
     if ids.as_slice() != [account_id] {
         ids.clear();
         ids.push(account_id.to_string());
@@ -87,7 +89,9 @@ pub fn sync_selected_ids_with_discoveries(config: &mut Config, provider: Provide
         .into_iter()
         .map(|a| a.account_id)
         .collect();
-    let ids = config.selected_account_ids_mut(provider);
+    let Some(ids) = config.selected_account_ids_mut(provider) else {
+        return;
+    };
     ids.retain(|id| valid.contains(id));
     if ids.is_empty() && valid.len() == 1 {
         ids.push(valid.into_iter().next().unwrap());

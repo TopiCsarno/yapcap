@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 mod applet;
+mod arizona;
+mod arizona_setup;
 mod host_auth_watch;
 mod login;
 
@@ -112,6 +114,7 @@ pub struct AppModel {
     provider_viewport_offset: usize,
     popup_route: PopupRoute,
     update_status: UpdateStatus,
+    arizona_dashboard: arizona::DashboardState,
     launch_mode: LaunchMode,
     shared_control: SharedControlState,
     process_info: ProcessInfo,
@@ -216,6 +219,10 @@ pub enum Message {
     UpdateChecked { status: UpdateStatus, attempt: u32 },
     RetryUpdateCheck(u32),
     OpenUrl(String),
+    OpenArizonaBrowserSetup,
+    ArizonaBrowserSetupFinished(bool),
+    RefreshArizona,
+    ArizonaRefreshFinished(Result<arizona::Usage, arizona::RefreshError>),
     HostCliAuthChanged,
 }
 
@@ -283,8 +290,12 @@ impl cosmic::Application for AppModel {
         crate::debug_env::apply(&mut state);
         demo_env::apply(&initial_config, &mut state);
         let selected_provider = select_provider(initial_config.selected_provider, &state);
-        let (applet_width, applet_height) =
-            panel_button_size(&core, &state, initial_config.panel_icon_style);
+        let (applet_width, applet_height) = panel_button_size(
+            &core,
+            &state,
+            selected_provider,
+            initial_config.panel_icon_style,
+        );
         core.applet.suggested_bounds = Some(Size::new(applet_width, applet_height));
         let mut app = AppModel {
             core,
@@ -297,6 +308,7 @@ impl cosmic::Application for AppModel {
             provider_viewport_offset: 0,
             popup_route: PopupRoute::ProviderDetail,
             update_status: UpdateStatus::Unchecked,
+            arizona_dashboard: arizona::DashboardState::default(),
             launch_mode,
             shared_control,
             process_info,
@@ -368,18 +380,17 @@ impl cosmic::Application for AppModel {
     }
 
     fn view(&self) -> Element<'_, Self::Message> {
-        let indicator = if panel_fallback_active(&self.state) {
+        let indicator = if panel_fallback_active(&self.state, self.selected_provider) {
             applet_fallback_indicator(&self.core)
         } else {
-            applet_indicator(
-                &self.state,
-                self.selected_provider,
-                self.config.panel_icon_style,
-                self.config.usage_amount_format,
-                &self.core,
-            )
+            applet_indicator(self)
         };
-        let size = panel_button_size(&self.core, &self.state, self.config.panel_icon_style);
+        let size = panel_button_size(
+            &self.core,
+            &self.state,
+            self.selected_provider,
+            self.config.panel_icon_style,
+        );
         let button: Element<'_, Message> = applet_button(&self.core, size, indicator)
             .on_press(Message::TogglePopup)
             .into();
@@ -392,9 +403,7 @@ impl cosmic::Application for AppModel {
 
     fn view_window(&self, _id: Id) -> Element<'_, Self::Message> {
         let content = popup_view::popup_content(
-            &self.state,
-            &self.config,
-            &self.detection,
+            self,
             ProviderLoginStates {
                 codex: self.codex_login.as_ref(),
                 claude: self.claude_login.as_ref(),
@@ -413,8 +422,6 @@ impl cosmic::Application for AppModel {
                 account_page: self.detail_account_page,
                 provider_viewport_offset: self.provider_viewport_offset,
             },
-            &self.popup_route,
-            &self.update_status,
         );
         self.core
             .applet
@@ -534,6 +541,32 @@ impl AppModel {
                 }
             }
             Message::OpenUrl(url) => open_url(&url),
+            Message::OpenArizonaBrowserSetup => {
+                self.arizona_dashboard.setup_error = false;
+                return Some(arizona_setup::open_setup_task());
+            }
+            Message::ArizonaBrowserSetupFinished(opened) => {
+                self.arizona_dashboard.setup_error = !opened;
+            }
+            Message::RefreshArizona => {
+                if !self.arizona_dashboard.waiting
+                    && self
+                        .state
+                        .provider(ProviderId::Arizona)
+                        .is_some_and(|provider| provider.enabled)
+                {
+                    self.arizona_dashboard.waiting = true;
+                    self.arizona_dashboard.error = None;
+                    return Some(arizona::refresh_task());
+                }
+            }
+            Message::ArizonaRefreshFinished(result) => {
+                self.arizona_dashboard.waiting = false;
+                match result {
+                    Ok(usage) => self.arizona_dashboard.snapshot = Some((usage, Utc::now())),
+                    Err(error) => self.arizona_dashboard.error = Some(error),
+                }
+            }
             Message::HostCliAuthChanged => self.on_host_cli_auth_changed(),
             Message::SetProviderEnabled(provider, enabled) => {
                 return Some(self.set_provider_enabled(provider, enabled));
@@ -709,6 +742,7 @@ impl AppModel {
     fn handle_refresh_now(&mut self) -> Task<Message> {
         let requested_provider_count = ProviderId::ALL
             .into_iter()
+            .filter(|provider| *provider != ProviderId::Arizona)
             .filter(|provider| {
                 self.state
                     .provider(*provider)
@@ -1021,7 +1055,9 @@ fn shared_control_with_user_refresh_requests(
 ) -> SharedControlState {
     let mut next = shared_control.clone();
     for provider in ProviderId::ALL {
-        if !state.provider(provider).is_some_and(|entry| entry.enabled) {
+        if provider == ProviderId::Arizona
+            || !state.provider(provider).is_some_and(|entry| entry.enabled)
+        {
             continue;
         }
         next.upsert_request(ProviderRefreshRequest {

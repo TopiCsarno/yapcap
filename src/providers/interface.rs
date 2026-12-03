@@ -72,6 +72,7 @@ pub enum ProviderLoginKind {
     Antigravity,
     OpenCodeGo,
     Grok,
+    BrowserDashboard,
 }
 
 #[derive(Debug, Clone)]

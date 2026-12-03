@@ -44,6 +44,7 @@ impl Config {
             "grok_enablement" => {
                 self.grok_enablement = update.grok_enablement;
             }
+            "arizona_enablement" => self.arizona_enablement = update.arizona_enablement,
             "log_level" => self.log_level.clone_from(&update.log_level),
             _ => return false,
         }

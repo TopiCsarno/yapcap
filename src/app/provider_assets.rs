@@ -68,6 +68,9 @@ pub fn provider_icon_handle(provider: ProviderId, variant: ProviderIconVariant) 
         (ProviderId::Grok, ProviderIconVariant::Reversed) => {
             include_bytes!("../../resources/providers/grok-reversed.svg")
         }
+        (ProviderId::Arizona, _) => {
+            include_bytes!("../../resources/providers/arizona.svg")
+        }
     };
 
     icon::from_svg_bytes(bytes)

@@ -102,12 +102,13 @@ fn non_owner_refresh_now_writes_shared_control_requests_without_refreshing() {
     let task = app.handle_message(Message::RefreshNow);
 
     assert_eq!(task.units(), 0);
-    assert_eq!(app.shared_control.requests.len(), ProviderId::ALL.len());
+    assert_eq!(app.shared_control.requests.len(), ProviderId::ALL.len() - 1);
     assert!(
         app.shared_control
             .requests
             .iter()
-            .all(|request| request.reason == RefreshRequestReason::User)
+            .all(|request| request.reason == RefreshRequestReason::User
+                && request.provider != ProviderId::Arizona)
     );
     assert!(!app.state.provider(ProviderId::Codex).unwrap().is_refreshing);
 }
@@ -780,8 +781,8 @@ fn panel_button_size_stays_fixed_with_multiple_stored_accounts() {
         PanelIconStyle::PercentOnly,
     ] {
         assert_eq!(
-            panel_button_size(&core, &one_account, style),
-            panel_button_size(&core, &two_accounts, style)
+            panel_button_size(&core, &one_account, ProviderId::Codex, style),
+            panel_button_size(&core, &two_accounts, ProviderId::Codex, style)
         );
     }
 }
@@ -790,7 +791,46 @@ fn panel_button_size_stays_fixed_with_multiple_stored_accounts() {
 fn panel_fallback_is_active_when_no_provider_has_accounts() {
     let state = AppState::empty();
 
-    assert!(panel_fallback_active(&state));
+    assert!(panel_fallback_active(&state, ProviderId::Codex));
+}
+
+#[test]
+fn arizona_provider_can_be_enabled_and_display_a_manual_refresh_without_managed_accounts() {
+    let mut app = test_app(None);
+    for provider in &mut app.state.providers {
+        provider.enabled = false;
+    }
+
+    assert_eq!(app.handle_message(Message::RefreshArizona).units(), 0);
+    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Arizona, true));
+    assert_eq!(app.selected_provider, ProviderId::Arizona);
+    assert!(!panel_fallback_active(&app.state, app.selected_provider));
+    assert!(app.state.accounts_for(ProviderId::Arizona).is_empty());
+    assert!(app.handle_message(Message::RefreshArizona).units() > 0);
+    assert!(app.arizona_dashboard.waiting);
+    assert_eq!(app.handle_message(Message::RefreshArizona).units(), 0);
+
+    let _ = app.handle_message(Message::ArizonaRefreshFinished(Ok(super::arizona::Usage {
+        used_cents: 2500,
+        allowance_cents: 20000,
+    })));
+    assert!(!app.arizona_dashboard.waiting);
+    assert_eq!(
+        app.arizona_dashboard.panel_percent(UsageAmountFormat::Used),
+        Some(12.5)
+    );
+    assert_eq!(
+        app.arizona_dashboard.panel_percent(UsageAmountFormat::Left),
+        Some(87.5)
+    );
+    assert!(!super::selected_account_refresh_due(
+        &app.config,
+        &app.state,
+        ProviderId::Arizona
+    ));
+
+    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Arizona, false));
+    assert!(panel_fallback_active(&app.state, app.selected_provider));
 }
 
 #[test]
@@ -802,7 +842,7 @@ fn panel_fallback_clears_when_an_enabled_provider_has_an_account() {
         "Codex",
     ));
 
-    assert!(!panel_fallback_active(&state));
+    assert!(!panel_fallback_active(&state, ProviderId::Codex));
 }
 
 #[test]
@@ -815,7 +855,7 @@ fn panel_fallback_stays_active_when_only_disabled_providers_have_accounts() {
         "Codex",
     ));
 
-    assert!(panel_fallback_active(&state));
+    assert!(panel_fallback_active(&state, ProviderId::Codex));
 }
 
 #[test]
@@ -825,7 +865,7 @@ fn panel_fallback_stays_active_when_all_providers_are_disabled() {
         provider.enabled = false;
     }
 
-    assert!(panel_fallback_active(&state));
+    assert!(panel_fallback_active(&state, ProviderId::Codex));
 }
 
 #[test]
@@ -1120,6 +1160,7 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
         provider_viewport_offset: 0,
         popup_route: PopupRoute::ProviderDetail,
         update_status: UpdateStatus::Unchecked,
+        arizona_dashboard: Default::default(),
         launch_mode: LaunchMode::Standalone,
         shared_control: SharedControlState::default(),
         process_info: ProcessInfo {
@@ -1490,7 +1531,7 @@ fn delete_account_requests_refresh_for_all_providers() {
                 app.config.selected_antigravity_account_ids = vec![keep_id.to_string()];
                 "remove".to_string()
             }
-            ProviderId::OpenCodeGo | ProviderId::Grok => continue,
+            ProviderId::OpenCodeGo | ProviderId::Grok | ProviderId::Arizona => continue,
         };
 
         let _task = app.delete_account(provider, &remove_account_id);

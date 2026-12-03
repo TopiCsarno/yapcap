@@ -32,9 +32,9 @@ impl AppModel {
         if self.config.selected_account_ids(refreshed_provider) != refreshed_selected_ids.as_slice()
         {
             self.write_config(|new_config| {
-                new_config
-                    .selected_account_ids_mut(refreshed_provider)
-                    .clone_from(&refreshed_selected_ids);
+                if let Some(ids) = new_config.selected_account_ids_mut(refreshed_provider) {
+                    ids.clone_from(&refreshed_selected_ids);
+                }
             });
         }
         self.persist_runtime_if_owner("provider_refresh_finished");
@@ -133,7 +133,12 @@ impl AppModel {
     }
 
     pub(super) fn sync_panel_suggested_bounds(&mut self) {
-        let (w, h) = panel_button_size(&self.core, &self.state, self.config.panel_icon_style);
+        let (w, h) = panel_button_size(
+            &self.core,
+            &self.state,
+            self.selected_provider,
+            self.config.panel_icon_style,
+        );
         self.core.applet.suggested_bounds = Some(Size::new(w, h));
     }
 
@@ -580,6 +585,7 @@ pub(super) fn popup_route_label(route: PopupRoute) -> &'static str {
             ProviderId::Antigravity => "manage_accounts_antigravity",
             ProviderId::OpenCodeGo => "manage_accounts_opencode_go",
             ProviderId::Grok => "manage_accounts_grok",
+            ProviderId::Arizona => "manage_accounts_arizona",
         },
         PopupRoute::About => "about",
     }

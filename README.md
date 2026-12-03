@@ -2,7 +2,7 @@
 
 # YapCap
 
-**A native COSMIC panel applet that tracks AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, GitHub Copilot, Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, and Grok.**
+**A native COSMIC panel applet that tracks AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, GitHub Copilot, Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Grok, and Arizona AI Assistant.**
 
 <img src="resources/screenshots/screenshot-hero.png" alt="YapCap panel applet" width="780" />
 
@@ -18,7 +18,7 @@
 
 ## What it does
 
-YapCap lives in your COSMIC panel and shows how much of your AI coding quota you've used — without sending anything to a third party. All data is fetched directly from provider APIs using accounts you add in YapCap. No telemetry, no cloud sync, no separate account needed.
+YapCap lives in your COSMIC panel and shows how much of your AI coding quota you've used. Managed accounts fetch usage directly from provider APIs. No telemetry, no cloud sync, no separate account needed.
 
 ## Highlights
 
@@ -177,6 +177,12 @@ just install
 3. Click the panel button to open the popup. Detected providers appear automatically, except Gemini, which must be enabled manually.
 4. Open **Manage providers** (the header's list icon) to enable any provider, including one that was not detected. Return to the popup and select its provider tab; use the arrow controls to reach tabs beyond the six visible slots.
 5. Use the provider's setup action to add its first account. Once connected, **Manage accounts** on the account card opens account settings; the card's arrows switch between saved accounts.
+
+Enable **Arizona AI Assistant** under **Manage providers**, then select its
+three-bar icon in the applet. **Browser setup** shows where to load the bundled
+extension. **Refresh from browser** reads spending and allowance after you sign
+in with NetID.
+[Browser companion setup](browser/arizona/README.md)
 
 ## Accounts
 

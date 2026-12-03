@@ -55,11 +55,12 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
     })
     .unwrap_or_default();
     let detection = crate::detection::startup_snapshot(crate::config::host_user_home_dir());
-    let no_enabled_provider_has_selected_accounts = ProviderId::ALL.iter().all(|&p| {
+    let no_enabled_provider_has_usage = ProviderId::ALL.iter().all(|&p| {
         !crate::provider_enablement::provider_enabled(&config, &detection, p)
-            || config.selected_account_ids(p).is_empty()
+            || (config.selected_account_ids(p).is_empty()
+                && !(p == ProviderId::Arizona && config.selected_provider == p))
     });
-    let (width, height) = if no_enabled_provider_has_selected_accounts {
+    let (width, height) = if no_enabled_provider_has_usage {
         applet_fallback_button_size(&preview_core)
     } else {
         applet_button_size(&preview_core, config.panel_icon_style)
@@ -80,23 +81,29 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
         .transparent(true)
 }
 
-pub(super) fn applet_indicator<'a>(
-    state: &AppState,
-    selected_provider: ProviderId,
-    style: PanelIconStyle,
-    usage_amount_format: UsageAmountFormat,
-    core: &cosmic::Core,
-) -> Element<'a, Message> {
-    let (suggested_w, suggested_h) = core.applet.suggested_size(false);
+pub(super) fn applet_indicator(app: &AppModel) -> Element<'static, Message> {
+    let selected_provider = app.selected_provider;
+    let usage_amount_format = app.config.usage_amount_format;
+    let (suggested_w, suggested_h) = app.core.applet.suggested_size(false);
     let compact_px = suggested_w.min(suggested_h);
     let logo_size_px = compact_px.saturating_sub(8).max(11);
     let logo_size = f32::from(logo_size_px);
     let bar_width = applet_bar_width(suggested_w, suggested_h);
-    let layout = selected_provider_bar_layout(state, selected_provider, usage_amount_format);
+    let (layout, percent) = if selected_provider == ProviderId::Arizona {
+        let percent = app.arizona_dashboard.panel_percent(usage_amount_format);
+        (
+            AppletBarLayout::single_bar(percent.unwrap_or_default()),
+            percent,
+        )
+    } else {
+        let layout =
+            selected_provider_bar_layout(&app.state, selected_provider, usage_amount_format);
+        (layout, Some(layout.primary))
+    };
     let bars = applet_bar_column(layout, bar_width);
-    let percent = account_percent(layout);
+    let percent = account_percent(percent);
 
-    match style {
+    match app.config.panel_icon_style {
         PanelIconStyle::LogoAndBars => row![
             provider_logo(selected_provider, logo_size_px, logo_size),
             bars,
@@ -128,7 +135,14 @@ pub(super) fn provider_logo<'a>(
         .into()
 }
 
-pub(super) fn panel_fallback_active(state: &AppState) -> bool {
+pub(super) fn panel_fallback_active(state: &AppState, selected_provider: ProviderId) -> bool {
+    if selected_provider == ProviderId::Arizona
+        && state
+            .provider(ProviderId::Arizona)
+            .is_some_and(|provider| provider.enabled)
+    {
+        return false;
+    }
     !state.provider_accounts.iter().any(|account| {
         state
             .provider(account.provider)
@@ -163,9 +177,10 @@ fn applet_fallback_icon_px(core: &cosmic::Core) -> u16 {
 pub(super) fn panel_button_size(
     core: &cosmic::Core,
     state: &AppState,
+    selected_provider: ProviderId,
     style: PanelIconStyle,
 ) -> (f32, f32) {
-    if panel_fallback_active(state) {
+    if panel_fallback_active(state, selected_provider) {
         applet_fallback_button_size(core)
     } else {
         applet_button_size(core, style)
@@ -262,8 +277,9 @@ fn applet_bar_column(layout: AppletBarLayout, bar_width: f32) -> Element<'static
         .into()
 }
 
-fn account_percent(layout: AppletBarLayout) -> Element<'static, Message> {
-    widget::container(widget::text(applet_percent_text(layout.primary)).size(13))
+fn account_percent(percent: Option<f32>) -> Element<'static, Message> {
+    let label = percent.map_or_else(|| "—".to_owned(), applet_percent_text);
+    widget::container(widget::text(label).size(13))
         .width(Length::Fixed(applet_percent_cell_width()))
         .align_x(applet_percent_cell_alignment())
         .into()

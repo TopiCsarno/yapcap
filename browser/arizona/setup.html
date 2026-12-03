@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>YapCap Arizona Dashboard · Browser setup</title>
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.55 system-ui, sans-serif; }
+  main { width: min(44rem, calc(100% - 2rem)); margin: 3rem auto; }
+  h1 { line-height: 1.2; }
+  section { margin-block: 2rem; }
+  li { margin-block: .65rem; }
+  .field { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin-block: .4rem; }
+  input { flex: 1; min-width: 10rem; font: .9rem monospace; padding: .45em .6em; }
+  button { font: inherit; padding: .3em .6em; }
+</style>
+<main>
+  <h1>YapCap Arizona Dashboard</h1>
+  <p>Set up the extension in the browser you use for <strong>Refresh from browser</strong> in YapCap.</p>
+  <p>If the extension already works in this browser, keep your current copy.</p>
+  <section aria-labelledby="firefox">
+    <h2 id="firefox">Firefox</h2>
+    <ol>
+      <li>Paste this address into a new Firefox tab.
+        <div class="field">
+          <input aria-label="Firefox setup address" value="about:debugging#/runtime/this-firefox" readonly spellcheck="false">
+          <button type="button" aria-label="Copy Firefox setup address">Copy address</button>
+        </div>
+      </li>
+      <li>Click <strong>Load Temporary Add-on</strong> and paste this file path into the file picker.
+        <div class="field">
+          <input aria-label="Firefox extension manifest path" id="manifest-path" value="__YAPCAP_ARIZONA_PATH__/manifest.json" readonly spellcheck="false">
+          <button type="button" aria-label="Copy Firefox extension manifest path">Copy path</button>
+        </div>
+      </li>
+    </ol>
+    <p>Firefox removes temporary add-ons when it restarts.</p>
+  </section>
+  <section aria-labelledby="chrome">
+    <h2 id="chrome">Chrome</h2>
+    <ol>
+      <li>Paste this address into a new Chrome tab.
+        <div class="field">
+          <input aria-label="Chrome extensions address" value="chrome://extensions" readonly spellcheck="false">
+          <button type="button" aria-label="Copy Chrome extensions address">Copy address</button>
+        </div>
+      </li>
+      <li>Enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select this folder.
+        <div class="field">
+          <input aria-label="Chrome extension folder path" id="extension-path" value="__YAPCAP_ARIZONA_PATH__" readonly spellcheck="false">
+          <button type="button" aria-label="Copy Chrome extension folder path">Copy path</button>
+        </div>
+      </li>
+    </ol>
+  </section>
+  <p>Return to the Arizona provider in YapCap and click <strong>Refresh from browser</strong>. If a refresh tab is already waiting, reload that tab after loading the extension.</p>
+</main>
+<script>
+  for (const button of document.querySelectorAll(".field button")) {
+    const label = button.textContent;
+    button.addEventListener("click", async () => {
+      const input = button.previousElementSibling;
+      input.focus();
+      input.select();
+      try {
+        await navigator.clipboard.writeText(input.value);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Press Ctrl+C";
+      }
+      setTimeout(() => { button.textContent = label; }, 2000);
+    });
+  }
+</script>
+</html>

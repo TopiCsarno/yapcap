@@ -435,6 +435,7 @@ mod tests {
     fn sample_code_assist() -> LoadCodeAssist {
         LoadCodeAssist {
             tier_id: Some("free-tier".to_string()),
+            paid_tier_id: None,
             cloudaicompanion_project: Some("example-project".to_string()),
         }
     }

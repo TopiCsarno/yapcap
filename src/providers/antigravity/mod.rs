@@ -4,6 +4,7 @@ mod account;
 mod login;
 pub mod plan_label;
 pub mod quota;
+pub mod tier;
 
 use crate::account_storage::{ProviderAccountStorage, ProviderAccountTokens};
 use crate::error::{AntigravityError, GeminiError, Result};
@@ -31,7 +32,7 @@ pub const DEFAULT_CLIENT_SECRET: &str = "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";
 pub const SCOPE: &str = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/aicode";
 
 pub const IDE_TYPE: &str = "ANTIGRAVITY";
-pub const USER_AGENT: &str = "antigravity";
+pub const USER_AGENT: &str = "antigravity/cli/1.4.7";
 
 const HOST_ENV: &str = "YAPCAP_ANTIGRAVITY_HOST";
 const CLIENT_ID_ENV: &str = "YAPCAP_ANTIGRAVITY_CLIENT_ID";
@@ -124,7 +125,8 @@ async fn fetch_at(
             }
             Err(other) => return Err(other),
         };
-    let tier_id = load.tier_id.clone().unwrap_or_default();
+    let effective_tier = tier::effective_tier_id(&load);
+    let tier_id = effective_tier.clone().unwrap_or_default();
     let project = load.cloudaicompanion_project.clone();
 
     let summary = match quota::retrieve_user_quota_summary_typed(
@@ -164,7 +166,7 @@ async fn fetch_at(
     let plan = plan_label::plan_label(&tier_id).to_string();
 
     let mut updated_metadata = metadata.clone();
-    updated_metadata.antigravity_last_tier_id = load.tier_id.clone();
+    updated_metadata.antigravity_last_tier_id = effective_tier;
     updated_metadata.updated_at = now;
     if let Err(error) = storage.save_metadata(account_id, &updated_metadata) {
         warn!(account_id, error = %error, "antigravity metadata save failed");
@@ -422,6 +424,56 @@ mod tests {
         );
         let meta = storage.load_metadata(&account_id).unwrap();
         assert_eq!(meta.antigravity_last_tier_id.as_deref(), Some("free-tier"));
+    }
+
+    #[tokio::test]
+    async fn fetch_detects_pro_plan_from_paid_tier_and_sends_cli_user_agent() {
+        let temp = tempfile::tempdir().unwrap();
+        let storage = ProviderAccountStorage::new(temp.path());
+        let (account_id, account_dir) = create_account(&storage, Utc::now() + Duration::hours(1));
+        let (base, handle) = server(vec![
+            MockResponse {
+                method: "POST",
+                path: "/load",
+                status: 200,
+                body: r#"{"currentTier":{"id":"free-tier"},"paidTier":{"id":"g1-pro-tier"},"cloudaicompanionProject":"superb-project"}"#.to_string(),
+            },
+            MockResponse {
+                method: "POST",
+                path: "/quota",
+                status: 200,
+                body: quota_body(),
+            },
+        ])
+        .await;
+
+        let snapshot = fetch_at(
+            &reqwest::Client::new(),
+            &account_id,
+            account_dir,
+            endpoints(&base),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(snapshot.identity.plan.as_deref(), Some("Pro"));
+        let requests = handle.await.unwrap();
+        assert_eq!(requests.len(), 2);
+        assert!(
+            requests[0]
+                .to_ascii_lowercase()
+                .contains("user-agent: antigravity/cli/")
+        );
+        assert!(
+            requests[1]
+                .to_ascii_lowercase()
+                .contains("user-agent: antigravity/cli/")
+        );
+        let meta = storage.load_metadata(&account_id).unwrap();
+        assert_eq!(
+            meta.antigravity_last_tier_id.as_deref(),
+            Some("g1-pro-tier")
+        );
     }
 
     #[tokio::test]

@@ -1,18 +1,40 @@
 mod cells;
+mod value;
 
 #[cfg(test)]
 pub(super) use cells::panel_cells;
 pub(super) use cells::{panel_button_size, panel_indicator};
+#[cfg(test)]
+pub(super) use value::APPLET_DEFAULT_FONT_SIZE;
+pub(super) use value::applet_value_cell_width_for_text;
+pub(super) use value::applet_value_text;
+use value::{applet_value_cell, applet_worst_case_value_text};
 
 use super::provider_assets::app_icon_handle;
 use super::{
-    APPLET_BAR_WIDTH_HEIGHT_MULTIPLIER, APPLET_ICON_GAP, APPLET_PERCENT_CELL_HORIZONTAL_PAD,
-    APPLET_PERCENT_GLYPH_WIDTH, Alignment, AppModel, AppState, Config, CosmicButton,
-    CosmicConfigEntry, Element, Length, Limits, Message, PanelIconStyle, ProviderId, Size,
-    UsageAmountFormat, progress_bar, provider_icon_handle, provider_icon_variant, row,
-    usage_display, widget,
+    APPLET_BAR_WIDTH_HEIGHT_MULTIPLIER, APPLET_ICON_GAP, Alignment, AppModel, AppState, Config,
+    CosmicButton, CosmicConfigEntry, Element, Length, Limits, Message, PanelIconStyle,
+    PanelValueDisplay, ProviderId, Size, UsageAmountFormat, progress_bar, provider_icon_handle,
+    provider_icon_variant, row, usage_display, widget,
 };
 use crate::model::AppletWindows;
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PanelDisplayOptions {
+    pub style: PanelIconStyle,
+    pub value_display: PanelValueDisplay,
+    pub font_size: f32,
+}
+
+impl PanelDisplayOptions {
+    pub(super) fn from_config(config: &Config) -> Self {
+        Self {
+            style: config.panel_icon_style,
+            value_display: config.panel_value_display,
+            font_size: f32::from(config.effective_panel_font_size()),
+        }
+    }
+}
 
 const APPLET_PRIMARY_BAR_GIRTH: f32 = 6.0;
 const APPLET_SECONDARY_BAR_GIRTH: f32 = 3.0;
@@ -68,8 +90,8 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
         })
         .map(|provider| crate::providers::registry::panel_account_count(provider, &config))
         .sum();
-    let (width, height) =
-        cells::panel_cells_size(&preview_core, config.panel_icon_style, cell_count);
+    let options = PanelDisplayOptions::from_config(&config);
+    let (width, height) = cells::panel_cells_size(&preview_core, options, cell_count);
 
     cosmic::app::Settings::default()
         .size(Size::new(width, height))
@@ -82,14 +104,15 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
         )
         .resizable(None)
         .client_decorations(false)
-        .default_text_size(14.0)
+        .default_text_size(options.font_size)
         .transparent(true)
 }
 
 fn applet_indicator<'a>(
     provider: ProviderId,
     layout: AppletBarLayout,
-    style: PanelIconStyle,
+    value_text: String,
+    options: PanelDisplayOptions,
     core: &cosmic::Core,
 ) -> Element<'a, Message> {
     let (suggested_w, suggested_h) = core.applet.suggested_size(false);
@@ -98,9 +121,9 @@ fn applet_indicator<'a>(
     let logo_size = f32::from(logo_size_px);
     let bar_width = applet_bar_width(suggested_w, suggested_h);
     let bars = applet_bar_column(layout, bar_width);
-    let percent = account_percent(layout);
+    let value = applet_value_cell(value_text, options.font_size);
 
-    match style {
+    match options.style {
         PanelIconStyle::LogoAndBars => {
             row![provider_logo(provider, logo_size_px, logo_size), bars,]
                 .spacing(6)
@@ -109,12 +132,12 @@ fn applet_indicator<'a>(
         }
         PanelIconStyle::BarsOnly => bars,
         PanelIconStyle::LogoAndPercent => {
-            row![provider_logo(provider, logo_size_px, logo_size), percent,]
+            row![provider_logo(provider, logo_size_px, logo_size), value,]
                 .spacing(6)
                 .align_y(Alignment::Center)
                 .into()
         }
-        PanelIconStyle::PercentOnly => percent,
+        PanelIconStyle::PercentOnly => value,
     }
 }
 
@@ -172,22 +195,25 @@ pub(super) fn applet_button<'a>(
     .class(CosmicButton::AppletIcon)
 }
 
-pub(super) fn applet_button_size(core: &cosmic::Core, style: PanelIconStyle) -> (f32, f32) {
+pub(super) fn applet_button_size(core: &cosmic::Core, options: PanelDisplayOptions) -> (f32, f32) {
     let (suggested_w, suggested_h) = core.applet.suggested_size(false);
     let (horizontal_padding, vertical_padding) = applet_paddings(core);
     let compact_px = suggested_w.min(suggested_h);
     let logo_width = f32::from(compact_px.saturating_sub(8).max(11));
     let bar_width = applet_bar_width(suggested_w, suggested_h);
-    let content_width = match style {
+    let value_width = applet_value_cell_width_for_text(
+        &applet_worst_case_value_text(options.value_display),
+        options.font_size,
+    );
+    let content_width = match options.style {
         PanelIconStyle::LogoAndBars => logo_width + APPLET_ICON_GAP + bar_width,
         PanelIconStyle::BarsOnly => bar_width,
-        PanelIconStyle::LogoAndPercent => {
-            logo_width + APPLET_ICON_GAP + applet_percent_cell_width()
-        }
-        PanelIconStyle::PercentOnly => applet_percent_cell_width(),
+        PanelIconStyle::LogoAndPercent => logo_width + APPLET_ICON_GAP + value_width,
+        PanelIconStyle::PercentOnly => value_width,
     };
     let width = content_width + f32::from(2 * horizontal_padding);
-    let height = f32::from(suggested_h + 2 * vertical_padding);
+    let content_height = suggested_h.max((options.font_size * 1.6).ceil() as u16);
+    let height = f32::from(content_height + 2 * vertical_padding);
 
     (width, height)
 }
@@ -211,7 +237,9 @@ pub(super) fn applet_percent_text(percent: f32) -> String {
     format!("{percent:.1}%")
 }
 
+#[cfg(test)]
 pub(super) fn applet_percent_cell_width() -> f32 {
+    use super::{APPLET_PERCENT_CELL_HORIZONTAL_PAD, APPLET_PERCENT_GLYPH_WIDTH};
     let n_chars = u8::try_from(applet_percent_text(100.0).chars().count()).unwrap_or(u8::MAX);
     f32::from(n_chars) * APPLET_PERCENT_GLYPH_WIDTH + APPLET_PERCENT_CELL_HORIZONTAL_PAD
 }
@@ -241,13 +269,6 @@ fn applet_bar_column(layout: AppletBarLayout, bar_width: f32) -> Element<'static
         .width(Length::Fixed(bar_width))
         .height(Length::Fixed(APPLET_BAR_STACK_HEIGHT))
         .align_y(cosmic::iced::alignment::Vertical::Center)
-        .into()
-}
-
-fn account_percent(layout: AppletBarLayout) -> Element<'static, Message> {
-    widget::container(widget::text(applet_percent_text(layout.primary)).size(13))
-        .width(Length::Fixed(applet_percent_cell_width()))
-        .align_x(applet_percent_cell_alignment())
         .into()
 }
 

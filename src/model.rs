@@ -22,10 +22,11 @@ pub enum ProviderId {
     Grok,
     Synthetic,
     CommandCode,
+    OpenRouter,
 }
 
 impl ProviderId {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Codex,
         Self::Claude,
         Self::Cursor,
@@ -39,6 +40,7 @@ impl ProviderId {
         Self::Grok,
         Self::Synthetic,
         Self::CommandCode,
+        Self::OpenRouter,
     ];
 
     #[must_use]
@@ -57,6 +59,7 @@ impl ProviderId {
             Self::Grok => "Grok",
             Self::Synthetic => "Synthetic",
             Self::CommandCode => "Command Code",
+            Self::OpenRouter => "OpenRouter",
         }
     }
 }
@@ -163,6 +166,14 @@ impl UsageSnapshot {
             && let Some(windows) = self.group_applet_windows(group)
         {
             return Some(windows);
+        }
+        if self.provider == ProviderId::Claude
+            && let Some(weekly) = self.windows.iter().find(|window| window.label == "Weekly")
+        {
+            return Some(AppletWindows {
+                primary: weekly,
+                secondary: self.windows.iter().find(|window| window.label == "Session"),
+            });
         }
         self.windows.first().map(|primary| AppletWindows {
             primary,
@@ -679,6 +690,24 @@ mod tests {
         let windows = snap.applet_windows().unwrap();
         assert_eq!(windows.primary.label, "Total");
         assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("API"));
+    }
+
+    #[test]
+    fn claude_applet_prefers_weekly_as_primary() {
+        let mut snap = snapshot(ProviderId::Claude);
+        snap.windows = vec![window("Session"), window("Weekly"), window("Fable")];
+        let windows = snap.applet_windows().unwrap();
+        assert_eq!(windows.primary.label, "Weekly");
+        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("Session"));
+    }
+
+    #[test]
+    fn claude_applet_falls_back_without_weekly() {
+        let mut snap = snapshot(ProviderId::Claude);
+        snap.windows = vec![window("Session"), window("Fable")];
+        let windows = snap.applet_windows().unwrap();
+        assert_eq!(windows.primary.label, "Session");
+        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("Fable"));
     }
 
     #[test]

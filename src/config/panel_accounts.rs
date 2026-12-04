@@ -22,6 +22,7 @@ impl Config {
             ProviderId::Grok => &self.panel_grok_account_ids,
             ProviderId::Synthetic => &self.panel_synthetic_account_ids,
             ProviderId::CommandCode => &self.panel_command_code_account_ids,
+            ProviderId::OpenRouter => &self.panel_openrouter_account_ids,
         }
     }
 
@@ -40,6 +41,7 @@ impl Config {
             ProviderId::Grok => &mut self.panel_grok_account_ids,
             ProviderId::Synthetic => &mut self.panel_synthetic_account_ids,
             ProviderId::CommandCode => &mut self.panel_command_code_account_ids,
+            ProviderId::OpenRouter => &mut self.panel_openrouter_account_ids,
         }
     }
 }
@@ -86,6 +88,7 @@ pub(super) fn panel_account_ids_key(provider: ProviderId) -> &'static str {
         ProviderId::Grok => "panel_grok_account_ids",
         ProviderId::Synthetic => "panel_synthetic_account_ids",
         ProviderId::CommandCode => "panel_command_code_account_ids",
+        ProviderId::OpenRouter => "panel_openrouter_account_ids",
     }
 }
 

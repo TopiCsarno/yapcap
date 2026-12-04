@@ -614,7 +614,7 @@ mod tests {
     }
 
     #[test]
-    fn load_initial_state_includes_grok_in_canonical_order() {
+    fn load_initial_state_includes_openrouter_in_canonical_order() {
         let config = Config::default();
         let state = load_initial_state(
             &config,

@@ -4,13 +4,13 @@ mod legacy;
 pub(crate) use flows::{
     AntigravityLoginFlow, ClaudeLoginFlow, CodexLoginFlow, CommandCodeLoginFlow, CopilotLoginFlow,
     GeminiLoginFlow, GrokLoginFlow, KimiLoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow,
-    SyntheticLoginFlow, ZaiLoginFlow,
+    OpenRouterLoginFlow, SyntheticLoginFlow, ZaiLoginFlow,
 };
 
 use super::{
     AntigravityLoginEvent, AppModel, ClaudeLoginEvent, CodexLoginEvent, Config, CopilotLoginEvent,
     GeminiLoginEvent, GrokLoginEvent, Handle, KimiLoginEvent, Message, MinimaxLoginEvent,
-    OpenCodeGoLoginEvent, ProviderId, SyntheticLoginEvent, Task, runtime,
+    OpenCodeGoLoginEvent, OpenRouterLoginEvent, ProviderId, SyntheticLoginEvent, Task, runtime,
 };
 use crate::providers::registry;
 
@@ -265,6 +265,7 @@ pub(crate) enum LoginEventKind {
     Antigravity(AntigravityLoginEvent),
     OpenCodeGo(OpenCodeGoLoginEvent),
     Grok(GrokLoginEvent),
+    OpenRouter(OpenRouterLoginEvent),
     Zai(crate::providers::zai::login::ZaiLoginEvent),
     CommandCode(crate::providers::command_code::login::CommandCodeLoginEvent),
 }

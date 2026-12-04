@@ -45,6 +45,7 @@ pub(super) fn start_login(app: &mut AppModel, provider: ProviderId) -> Task<Mess
         ProviderId::Zai => login::start_login::<login::ZaiLoginFlow>(app),
         ProviderId::Kimi => login::start_login::<login::KimiLoginFlow>(app),
         ProviderId::Synthetic => login::start_login::<login::SyntheticLoginFlow>(app),
+        ProviderId::OpenRouter => login::start_login::<login::OpenRouterLoginFlow>(app),
         ProviderId::Antigravity => login::start_login::<login::AntigravityLoginFlow>(app),
         ProviderId::OpenCodeGo => login::start_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::start_login::<login::GrokLoginFlow>(app),
@@ -100,6 +101,7 @@ pub(super) fn cancel_login(app: &mut AppModel, provider: ProviderId) {
         ProviderId::Zai => login::cancel_login::<login::ZaiLoginFlow>(app),
         ProviderId::Kimi => login::cancel_login::<login::KimiLoginFlow>(app),
         ProviderId::Synthetic => login::cancel_login::<login::SyntheticLoginFlow>(app),
+        ProviderId::OpenRouter => login::cancel_login::<login::OpenRouterLoginFlow>(app),
         ProviderId::Antigravity => login::cancel_login::<login::AntigravityLoginFlow>(app),
         ProviderId::OpenCodeGo => login::cancel_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::cancel_login::<login::GrokLoginFlow>(app),
@@ -123,6 +125,9 @@ pub(super) fn reauthenticate(
         ProviderId::Kimi => login::reauthenticate::<login::KimiLoginFlow>(app, account_id),
         ProviderId::Synthetic => {
             login::reauthenticate::<login::SyntheticLoginFlow>(app, account_id)
+        }
+        ProviderId::OpenRouter => {
+            login::reauthenticate::<login::OpenRouterLoginFlow>(app, account_id)
         }
         ProviderId::Antigravity => {
             login::reauthenticate::<login::AntigravityLoginFlow>(app, account_id)
@@ -158,6 +163,7 @@ pub(super) fn sync_metadata_after_refresh(app: &mut AppModel, provider: Provider
         | ProviderId::Zai
         | ProviderId::Kimi
         | ProviderId::Synthetic
+        | ProviderId::OpenRouter
         | ProviderId::Antigravity
         | ProviderId::OpenCodeGo
         | ProviderId::Grok

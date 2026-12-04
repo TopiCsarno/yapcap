@@ -27,6 +27,8 @@ impl Config {
                 self.pinned_quota_groups
                     .clone_from(&update.pinned_quota_groups);
             }
+            "panel_value_display" => self.panel_value_display = update.panel_value_display,
+            "panel_font_size" => self.panel_font_size = update.panel_font_size,
             "selected_provider" => self.selected_provider = update.selected_provider,
             "provider_visibility_mode" => {
                 self.provider_visibility_mode = update.provider_visibility_mode;
@@ -53,6 +55,9 @@ impl Config {
             }
             "command_code_enablement" => {
                 self.command_code_enablement = update.command_code_enablement;
+            }
+            "openrouter_enablement" => {
+                self.openrouter_enablement = update.openrouter_enablement;
             }
             "log_level" => self.log_level.clone_from(&update.log_level),
             _ => return false,
@@ -181,6 +186,16 @@ impl Config {
             }
             "command_code_managed_accounts" => {
                 self.command_code_managed_accounts = update.command_code_managed_accounts.clone();
+            }
+            "selected_openrouter_account_ids" => {
+                self.selected_openrouter_account_ids =
+                    update.selected_openrouter_account_ids.clone();
+            }
+            "panel_openrouter_account_ids" => {
+                self.panel_openrouter_account_ids = update.panel_openrouter_account_ids.clone();
+            }
+            "openrouter_managed_accounts" => {
+                self.openrouter_managed_accounts = update.openrouter_managed_accounts.clone();
             }
             _ => {}
         }

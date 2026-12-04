@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 mod applet;
+mod codex_resets;
 mod config_write;
 mod host_auth_watch;
 mod login;
@@ -30,7 +31,8 @@ use self::window::{
 };
 use crate::config::{
     APP_ID, Config, ManagedClaudeAccountConfig, ManagedCodexAccountConfig,
-    ManagedCursorAccountConfig, PanelIconStyle, ResetTimeFormat, UsageAmountFormat,
+    ManagedCursorAccountConfig, PanelIconStyle, PanelValueDisplay, ResetTimeFormat,
+    UsageAmountFormat,
 };
 use crate::demo_env;
 use crate::model::{
@@ -52,6 +54,10 @@ use crate::providers::kimi::{
 };
 use crate::providers::minimax::{self, MinimaxLoginEvent, MinimaxLoginState};
 use crate::providers::opencode_go::login::{OpenCodeGoLoginEvent, OpenCodeGoLoginState};
+use crate::providers::openrouter::{
+    self,
+    login::{OpenRouterLoginEvent, OpenRouterLoginState},
+};
 use crate::providers::registry;
 use crate::providers::synthetic::{
     self,
@@ -122,6 +128,7 @@ pub struct AppModel {
     refresh_owner: Option<RefreshOwner>,
     refresh_batches: Vec<ProviderRefreshBatch>,
     next_refresh_batch_token: u64,
+    codex_reset: Option<codex_resets::PendingReset>,
     codex_login: Option<CodexLoginState>,
     codex_login_handle: Option<Handle>,
     claude_login: Option<ClaudeLoginState>,
@@ -138,6 +145,8 @@ pub struct AppModel {
     kimi_login_handle: Option<Handle>,
     synthetic_login: Option<SyntheticLoginState>,
     synthetic_login_handle: Option<Handle>,
+    openrouter_login: Option<OpenRouterLoginState>,
+    openrouter_login_handle: Option<Handle>,
     antigravity_login: Option<AntigravityLoginState>,
     antigravity_login_handle: Option<Handle>,
     opencode_go_login: Option<OpenCodeGoLoginState>,
@@ -171,6 +180,7 @@ pub enum LaunchMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PopupRoute {
     ProviderDetail,
+    CodexReset,
     Settings,
     ManageProviders,
     ManageAccounts(ProviderId),
@@ -194,6 +204,18 @@ pub enum Message {
     Tick,
     RefreshNow,
     ProviderRefreshed(Box<ProviderRefreshResult>),
+    PrepareCodexReset(String),
+    CodexResetPrepared(
+        String,
+        Result<codex::reset_credits::ResetOption, &'static str>,
+    ),
+    ConfirmCodexReset,
+    CodexResetConsumed(
+        String,
+        String,
+        Result<codex::reset_credits::ResetOutcome, &'static str>,
+    ),
+    CodexResetSuccessTimeout(String, String),
     SelectProvider(ProviderId),
     NavigateTo(PopupRoute),
     SetProviderEnabled(ProviderId, bool),
@@ -224,8 +246,13 @@ pub enum Message {
     SetUsageAmountFormat(UsageAmountFormat),
     SetPanelIconStyle(PanelIconStyle),
     TogglePinnedQuotaGroup(ProviderId, String),
+    SetPanelValueDisplay(PanelValueDisplay),
+    SetPanelFontSize(u16),
     CheckUpdates,
-    UpdateChecked { status: UpdateStatus, attempt: u32 },
+    UpdateChecked {
+        status: UpdateStatus,
+        attempt: u32,
+    },
     RetryUpdateCheck(u32),
     OpenUrl(String),
     HostCliAuthChanged,
@@ -315,6 +342,7 @@ impl cosmic::Application for AppModel {
             refresh_owner,
             refresh_batches: Vec::new(),
             next_refresh_batch_token: 1,
+            codex_reset: None,
             codex_login: None,
             codex_login_handle: None,
             claude_login: None,
@@ -331,6 +359,8 @@ impl cosmic::Application for AppModel {
             kimi_login_handle: None,
             synthetic_login: None,
             synthetic_login_handle: None,
+            openrouter_login: None,
+            openrouter_login_handle: None,
             antigravity_login: None,
             antigravity_login_handle: None,
             opencode_go_login: None,
@@ -412,6 +442,7 @@ impl cosmic::Application for AppModel {
                 minimax: self.minimax_login.as_ref(),
                 kimi: self.kimi_login.as_ref(),
                 synthetic: self.synthetic_login.as_ref(),
+                openrouter: self.openrouter_login.as_ref(),
                 antigravity: self.antigravity_login.as_ref(),
                 opencode_go: self.opencode_go_login.as_ref(),
                 grok: self.grok_login.as_ref(),
@@ -423,8 +454,11 @@ impl cosmic::Application for AppModel {
                 account_page: self.detail_account_page,
                 provider_viewport_offset: self.provider_viewport_offset,
             },
-            &self.popup_route,
-            &self.update_status,
+            popup_view::PopupContext {
+                route: &self.popup_route,
+                update_status: &self.update_status,
+                codex_reset: self.codex_reset.as_ref(),
+            },
         );
         self.core
             .applet
@@ -510,6 +544,21 @@ impl AppModel {
             Message::ProviderRefreshed(refresh_result) => {
                 return Some(self.handle_provider_refreshed(*refresh_result));
             }
+            Message::PrepareCodexReset(account_id) => {
+                return Some(self.prepare_codex_reset(&account_id));
+            }
+            Message::CodexResetPrepared(account_id, result) => {
+                self.codex_reset_prepared(&account_id, result);
+            }
+            Message::ConfirmCodexReset => {
+                return Some(self.confirm_codex_reset());
+            }
+            Message::CodexResetConsumed(account_id, request_id, result) => {
+                return Some(self.codex_reset_consumed(&account_id, &request_id, result));
+            }
+            Message::CodexResetSuccessTimeout(account_id, request_id) => {
+                self.finish_codex_reset_success(&account_id, &request_id);
+            }
             Message::ProviderAccountStatusesRefreshed(provider, accounts) => {
                 self.handle_provider_account_statuses_refreshed(provider, accounts);
             }
@@ -562,6 +611,12 @@ impl AppModel {
             }
             Message::TogglePinnedQuotaGroup(provider, group) => {
                 return Some(self.toggle_pinned_quota_group(provider, group));
+            }
+            Message::SetPanelValueDisplay(display) => {
+                return Some(self.set_panel_value_display(display));
+            }
+            Message::SetPanelFontSize(value) => {
+                return Some(self.set_panel_font_size(value));
             }
             Message::ToggleAccountSelection(provider, account_id) => {
                 return Some(self.toggle_account_selection(provider, &account_id));
@@ -632,6 +687,9 @@ impl AppModel {
                     }
                     (ProviderId::CommandCode, login::LoginEventKind::CommandCode(event)) => {
                         login::CommandCodeLoginFlow::on_event(self, event)
+                    }
+                    (ProviderId::OpenRouter, login::LoginEventKind::OpenRouter(event)) => {
+                        login::OpenRouterLoginFlow::on_event(self, event)
                     }
                     _ => Task::none(),
                 });

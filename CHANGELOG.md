@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added Synthetic subscription usage tracking with API-key managed accounts,
   regenerating 5-hour request and weekly credit windows, and optional OpenCode
   key prefill.
+- Added OpenRouter account credit and usage tracking with managed API keys,
+  OpenCode key prefill, and per-key usage fallback.
+- Added Codex banked-reset availability per account, deduplicated desktop alerts,
+  and explicit two-step redemption that returns to the account after success.
+- Added percent, amount, or both panel values and adjustable panel text size.
 - Added Grok subscription usage tracking with browser OAuth, explicit Grok CLI
   credential import/restore, managed accounts, and host Active matching.
 - Added Z.AI Coding Plan usage tracking with managed API keys, five-hour, weekly,
@@ -31,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed invisible back-button text in the Kimi popup under light COSMIC themes
   by replacing the hardcoded white color with the theme's component foreground
   color.
+
+### Changed
+
+- The Claude weekly window is now the primary panel value.
+- When displaying all accounts, refresh each account instead of only the selected one.
 
 ## [0.6.0] - 2026-09-03
 

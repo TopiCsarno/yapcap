@@ -33,7 +33,7 @@ fn panel_button_size_stays_fixed_with_multiple_stored_accounts() {
         );
         assert_eq!(
             panel_button_size(&core, &one_account, &config),
-            applet_button_size(&core, style)
+            applet_button_size(&core, percent_options(style))
         );
     }
 }
@@ -148,7 +148,7 @@ fn panel_button_size_grows_with_flagged_accounts() {
             panel_icon_style: style,
             ..Config::default()
         };
-        let (single_width, height) = applet_button_size(&core, style);
+        let (single_width, height) = applet_button_size(&core, percent_options(style));
         let step = single_width - padding + crate::app::APPLET_CELL_SPACING;
         let mut expected_width = single_width;
         for id in ["codex-0", "codex-1", "codex-2"] {
@@ -406,4 +406,28 @@ fn zai_panel_cell_uses_generic_group_selection_and_pin() {
     let pinned = panel_cells(&state, &config);
     assert_eq!(pinned[0].layout.primary, 10.0);
     assert_eq!(pinned[0].layout.secondary, Some(20.0));
+}
+
+#[test]
+fn panel_button_size_uses_worst_case_value_text_for_every_cell() {
+    let core = cosmic::Core::default();
+    let empty = state_with_account_percents(&[0.0, 0.0]);
+    let filled = state_with_account_percents(&[100.0, 100.0]);
+    let mut previous_width = 0.0;
+    for value_display in [
+        PanelValueDisplay::Percent,
+        PanelValueDisplay::Amount,
+        PanelValueDisplay::Both,
+    ] {
+        let config = Config {
+            panel_icon_style: PanelIconStyle::PercentOnly,
+            panel_value_display: value_display,
+            panel_codex_account_ids: vec!["codex-0".to_string(), "codex-1".to_string()],
+            ..Config::default()
+        };
+        let width = panel_button_size(&core, &empty, &config).0;
+        assert_eq!(width, panel_button_size(&core, &filled, &config).0);
+        assert!(width > previous_width);
+        previous_width = width;
+    }
 }

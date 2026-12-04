@@ -28,6 +28,10 @@ pub struct Config {
     pub panel_icon_style: PanelIconStyle,
     #[serde(default)]
     pub pinned_quota_groups: BTreeMap<ProviderId, String>,
+    #[serde(default)]
+    pub panel_value_display: PanelValueDisplay,
+    #[serde(default = "default_panel_font_size")]
+    pub panel_font_size: u16,
     #[serde(default = "default_selected_provider")]
     pub selected_provider: ProviderId,
     #[serde(default = "default_provider_visibility_mode")]
@@ -58,6 +62,8 @@ pub struct Config {
     pub synthetic_enablement: ProviderEnablement,
     #[serde(default)]
     pub command_code_enablement: ProviderEnablement,
+    #[serde(default)]
+    pub openrouter_enablement: ProviderEnablement,
     pub selected_codex_account_ids: Vec<String>,
     #[serde(default)]
     pub panel_codex_account_ids: Vec<String>,
@@ -130,6 +136,12 @@ pub struct Config {
     pub panel_command_code_account_ids: Vec<String>,
     #[serde(default)]
     pub command_code_managed_accounts: Vec<ManagedCommandCodeAccountConfig>,
+    #[serde(default)]
+    pub selected_openrouter_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_openrouter_account_ids: Vec<String>,
+    #[serde(default)]
+    pub openrouter_managed_accounts: Vec<ManagedOpenRouterAccountConfig>,
     pub log_level: String,
 }
 
@@ -141,6 +153,8 @@ impl Default for Config {
             usage_amount_format: UsageAmountFormat::Used,
             panel_icon_style: PanelIconStyle::LogoAndBars,
             pinned_quota_groups: BTreeMap::new(),
+            panel_value_display: PanelValueDisplay::default(),
+            panel_font_size: default_panel_font_size(),
             selected_provider: ProviderId::Codex,
             provider_visibility_mode: ProviderVisibilityMode::UserManaged,
             codex_enablement: ProviderEnablement::Auto,
@@ -156,6 +170,7 @@ impl Default for Config {
             grok_enablement: ProviderEnablement::Auto,
             synthetic_enablement: ProviderEnablement::Auto,
             command_code_enablement: ProviderEnablement::Auto,
+            openrouter_enablement: ProviderEnablement::Auto,
             selected_codex_account_ids: Vec::new(),
             panel_codex_account_ids: Vec::new(),
             codex_managed_accounts: Vec::new(),
@@ -195,6 +210,9 @@ impl Default for Config {
             selected_command_code_account_ids: Vec::new(),
             panel_command_code_account_ids: Vec::new(),
             command_code_managed_accounts: Vec::new(),
+            selected_openrouter_account_ids: Vec::new(),
+            panel_openrouter_account_ids: Vec::new(),
+            openrouter_managed_accounts: Vec::new(),
             log_level: "info".to_string(),
         }
     }
@@ -206,6 +224,14 @@ fn default_provider_visibility_mode() -> ProviderVisibilityMode {
 
 fn default_selected_provider() -> ProviderId {
     ProviderId::Codex
+}
+
+pub const PANEL_FONT_SIZE_MIN: u16 = 8;
+pub const PANEL_FONT_SIZE_MAX: u16 = 24;
+
+#[must_use]
+pub fn default_panel_font_size() -> u16 {
+    13
 }
 
 fn default_gemini_enablement() -> ProviderEnablement {
@@ -230,6 +256,12 @@ impl Config {
     }
 
     #[must_use]
+    pub fn effective_panel_font_size(&self) -> u16 {
+        self.panel_font_size
+            .clamp(PANEL_FONT_SIZE_MIN, PANEL_FONT_SIZE_MAX)
+    }
+
+    #[must_use]
     pub fn provider_enablement(&self, provider: ProviderId) -> ProviderEnablement {
         match provider {
             ProviderId::Codex => self.codex_enablement,
@@ -245,6 +277,7 @@ impl Config {
             ProviderId::Grok => self.grok_enablement,
             ProviderId::Synthetic => self.synthetic_enablement,
             ProviderId::CommandCode => self.command_code_enablement,
+            ProviderId::OpenRouter => self.openrouter_enablement,
         }
     }
 
@@ -264,6 +297,7 @@ impl Config {
             ProviderId::Grok => &self.selected_grok_account_ids,
             ProviderId::Synthetic => &self.selected_synthetic_account_ids,
             ProviderId::CommandCode => &self.selected_command_code_account_ids,
+            ProviderId::OpenRouter => &self.selected_openrouter_account_ids,
         }
     }
 
@@ -282,6 +316,7 @@ impl Config {
             ProviderId::Grok => &mut self.selected_grok_account_ids,
             ProviderId::Synthetic => &mut self.selected_synthetic_account_ids,
             ProviderId::CommandCode => &mut self.selected_command_code_account_ids,
+            ProviderId::OpenRouter => &mut self.selected_openrouter_account_ids,
         }
     }
 
@@ -339,6 +374,7 @@ fn provider_enabled_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "opencode_go_enabled",
         ProviderId::Grok => "grok_enabled",
         ProviderId::CommandCode => "command_code_enabled",
+        ProviderId::OpenRouter => "openrouter_enabled",
     }
 }
 
@@ -357,6 +393,7 @@ fn provider_enablement_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "opencode_go_enablement",
         ProviderId::Grok => "grok_enablement",
         ProviderId::CommandCode => "command_code_enablement",
+        ProviderId::OpenRouter => "openrouter_enablement",
     }
 }
 
@@ -375,6 +412,7 @@ fn provider_enablement_mut(config: &mut Config, provider: ProviderId) -> &mut Pr
         ProviderId::OpenCodeGo => &mut config.opencode_go_enablement,
         ProviderId::Grok => &mut config.grok_enablement,
         ProviderId::CommandCode => &mut config.command_code_enablement,
+        ProviderId::OpenRouter => &mut config.openrouter_enablement,
     }
 }
 
@@ -395,6 +433,15 @@ pub enum ProviderEnablement {
     Auto,
     Enabled,
     Disabled,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelValueDisplay {
+    #[default]
+    Percent,
+    Amount,
+    Both,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -567,6 +614,16 @@ pub struct ManagedCommandCodeAccountConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ManagedOpenRouterAccountConfig {
+    pub id: String,
+    pub label: String,
+    pub api_key_source: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub last_authenticated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ManagedGrokAccountConfig {
     pub id: String,
     pub label: String,
@@ -611,6 +668,7 @@ pub struct AppPaths {
     pub antigravity_accounts_dir: PathBuf,
     pub opencode_go_accounts_dir: PathBuf,
     pub command_code_accounts_dir: PathBuf,
+    pub openrouter_accounts_dir: PathBuf,
     #[allow(dead_code)]
     pub grok_accounts_dir: PathBuf,
     pub synthetic_accounts_dir: PathBuf,
@@ -662,6 +720,8 @@ pub fn write_changed_config_entries(
         usage_amount_format,
         panel_icon_style,
         pinned_quota_groups,
+        panel_value_display,
+        panel_font_size,
         selected_provider,
         provider_visibility_mode,
         codex_enablement,
@@ -674,6 +734,7 @@ pub fn write_changed_config_entries(
         kimi_enablement,
         antigravity_enablement,
         opencode_go_enablement,
+        openrouter_enablement,
         selected_codex_account_ids,
         panel_codex_account_ids,
         codex_managed_accounts,
@@ -716,6 +777,9 @@ pub fn write_changed_config_entries(
         selected_command_code_account_ids,
         panel_command_code_account_ids,
         command_code_managed_accounts,
+        selected_openrouter_account_ids,
+        panel_openrouter_account_ids,
+        openrouter_managed_accounts,
         log_level,
     } = new;
 
@@ -732,6 +796,8 @@ pub fn write_changed_config_entries(
     set_changed!(usage_amount_format);
     set_changed!(panel_icon_style);
     set_changed!(pinned_quota_groups);
+    set_changed!(panel_value_display);
+    set_changed!(panel_font_size);
     set_changed!(selected_provider);
     set_changed!(provider_visibility_mode);
     set_changed!(codex_enablement);
@@ -746,6 +812,7 @@ pub fn write_changed_config_entries(
     set_changed!(opencode_go_enablement);
     set_changed!(grok_enablement);
     set_changed!(synthetic_enablement);
+    set_changed!(openrouter_enablement);
     set_changed!(selected_codex_account_ids);
     set_changed!(panel_codex_account_ids);
     set_changed!(codex_managed_accounts);
@@ -786,6 +853,9 @@ pub fn write_changed_config_entries(
     set_changed!(selected_command_code_account_ids);
     set_changed!(panel_command_code_account_ids);
     set_changed!(command_code_managed_accounts);
+    set_changed!(selected_openrouter_account_ids);
+    set_changed!(panel_openrouter_account_ids);
+    set_changed!(openrouter_managed_accounts);
     set_changed!(log_level);
 
     tx.commit()
@@ -922,6 +992,7 @@ pub fn paths() -> AppPaths {
     let kimi_accounts_dir = state_dir.join("kimi-accounts");
     let antigravity_accounts_dir = state_dir.join("antigravity-accounts");
     let opencode_go_accounts_dir = state_dir.join("opencode-go-accounts");
+    let openrouter_accounts_dir = state_dir.join("openrouter-accounts");
     let grok_accounts_dir = state_dir.join("grok-accounts");
     let synthetic_accounts_dir = state_dir.join("synthetic-accounts");
     let command_code_accounts_dir = state_dir.join("command-code-accounts");
@@ -939,6 +1010,7 @@ pub fn paths() -> AppPaths {
         kimi_accounts_dir,
         antigravity_accounts_dir,
         opencode_go_accounts_dir,
+        openrouter_accounts_dir,
         grok_accounts_dir,
         synthetic_accounts_dir,
         command_code_accounts_dir,

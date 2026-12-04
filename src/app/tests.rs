@@ -1,7 +1,8 @@
 use super::applet::{
-    AppletBarLayout, applet_bar_layout, applet_bar_width, applet_button_size,
-    applet_fallback_button_size, applet_percent_cell_alignment, applet_percent_cell_width,
-    applet_percent_text, panel_button_size, panel_cells, select_provider,
+    APPLET_DEFAULT_FONT_SIZE, AppletBarLayout, PanelDisplayOptions, applet_bar_layout,
+    applet_bar_width, applet_button_size, applet_fallback_button_size,
+    applet_percent_cell_alignment, applet_percent_cell_width, applet_percent_text,
+    panel_button_size, panel_cells, select_provider,
 };
 use super::popup_view::{
     account_page_next, account_page_previous, clamp_account_page, pager_account_label,
@@ -9,15 +10,15 @@ use super::popup_view::{
 };
 use super::refresh::should_refresh_account_statuses;
 use super::{
-    APPLET_ICON_GAP, AppModel, AppState, Config, LaunchMode, Message, PanelIconStyle, PopupRoute,
-    ProviderId, UsageAmountFormat, automatic_refresh_poll_interval, format_retry_delay,
-    popup_size_limits, update_retry_delay,
+    APPLET_ICON_GAP, AppModel, AppState, Config, LaunchMode, Message, PanelIconStyle,
+    PanelValueDisplay, PopupRoute, ProviderId, UsageAmountFormat, automatic_refresh_poll_interval,
+    format_retry_delay, popup_size_limits, update_retry_delay,
 };
 use crate::account_storage::{NewProviderAccount, ProviderAccountStorage, ProviderAccountTokens};
 use crate::config::{
     ManagedClaudeAccountConfig, ManagedCodexAccountConfig, ManagedCopilotAccountConfig,
     ManagedCursorAccountConfig, ManagedGeminiAccountConfig, ManagedKimiAccountConfig,
-    ManagedMinimaxAccountConfig, ManagedZaiAccountConfig,
+    ManagedMinimaxAccountConfig, ManagedOpenRouterAccountConfig, ManagedZaiAccountConfig,
 };
 use crate::model::{
     AccountSelectionStatus, ProviderAccountRuntimeState, ProviderIdentity, ProviderRuntimeState,
@@ -36,6 +37,7 @@ use std::time::Duration;
 
 mod panel_cells;
 mod refresh_batches;
+mod value_display;
 
 #[test]
 fn update_retry_delay_backs_off_to_cap() {
@@ -421,6 +423,8 @@ fn global_settings_messages_preserve_each_configuration_control() {
         crate::config::ResetTimeFormat::Absolute,
     ));
     let _task = app.handle_message(Message::SetUsageAmountFormat(UsageAmountFormat::Left));
+    let _task = app.handle_message(Message::SetPanelValueDisplay(PanelValueDisplay::Both));
+    let _task = app.handle_message(Message::SetPanelFontSize(20));
 
     assert_eq!(app.config.refresh_interval_seconds, 900);
     assert_eq!(app.config.panel_icon_style, PanelIconStyle::PercentOnly);
@@ -429,6 +433,10 @@ fn global_settings_messages_preserve_each_configuration_control() {
         crate::config::ResetTimeFormat::Absolute
     );
     assert_eq!(app.config.usage_amount_format, UsageAmountFormat::Left);
+    assert_eq!(app.config.panel_value_display, PanelValueDisplay::Both);
+    assert_eq!(app.config.panel_font_size, 20);
+
+    let _rendered = super::popup_view::settings::general_settings_view(&app.config);
 }
 
 #[test]
@@ -948,6 +956,14 @@ fn select_provider_falls_back_when_current_disabled() {
     assert_ne!(selected, ProviderId::Codex);
 }
 
+fn percent_options(style: PanelIconStyle) -> PanelDisplayOptions {
+    PanelDisplayOptions {
+        style,
+        value_display: PanelValueDisplay::Percent,
+        font_size: APPLET_DEFAULT_FONT_SIZE,
+    }
+}
+
 #[test]
 fn applet_button_size_uses_panel_icon_style() {
     let core = cosmic::Core::default();
@@ -962,11 +978,38 @@ fn applet_button_size_uses_panel_icon_style() {
     let logo_width = f32::from(compact_px.saturating_sub(8).max(11));
     let bar_width = applet_bar_width(suggested_w, suggested_h);
     let padding_width = f32::from(2 * horizontal_padding);
-    let (logo_bars_width, height) = applet_button_size(&core, PanelIconStyle::LogoAndBars);
-    let (bars_only_width, bars_only_height) = applet_button_size(&core, PanelIconStyle::BarsOnly);
-    let (percent_width, percent_height) = applet_button_size(&core, PanelIconStyle::LogoAndPercent);
-    let (percent_only_width, percent_only_height) =
-        applet_button_size(&core, PanelIconStyle::PercentOnly);
+    let (logo_bars_width, height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::LogoAndBars,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
+    let (bars_only_width, bars_only_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::BarsOnly,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
+    let (percent_width, percent_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::LogoAndPercent,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
+    let (percent_only_width, percent_only_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::PercentOnly,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
 
     assert_eq!(bars_only_width, bar_width + padding_width);
     let cell_100 = applet_percent_cell_width();
@@ -1003,7 +1046,14 @@ fn applet_fallback_button_size_is_icon_only() {
         f32::from(icon_px) + f32::from(2 * horizontal_padding)
     );
     assert_eq!(height, f32::from(suggested_h + 2 * vertical_padding));
-    let (bars_width, bars_height) = applet_button_size(&core, PanelIconStyle::LogoAndBars);
+    let (bars_width, bars_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::LogoAndBars,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
     assert!(width < bars_width);
     assert_eq!(height, bars_height);
 }
@@ -1230,6 +1280,7 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
         refresh_owner,
         refresh_batches: Vec::new(),
         next_refresh_batch_token: 1,
+        codex_reset: None,
         codex_login: None,
         codex_login_handle: None,
         claude_login: None,
@@ -1246,6 +1297,8 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
         synthetic_login: None,
         synthetic_login_handle: None,
         kimi_login_handle: None,
+        openrouter_login: None,
+        openrouter_login_handle: None,
         antigravity_login: None,
         antigravity_login_handle: None,
         opencode_go_login: None,
@@ -1406,6 +1459,17 @@ fn kimi_account(id: &str) -> ManagedKimiAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
         api_key_source: "env:KIMI_API_KEY".to_string(),
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+        last_authenticated_at: None,
+    }
+}
+
+fn openrouter_account(id: &str) -> ManagedOpenRouterAccountConfig {
+    ManagedOpenRouterAccountConfig {
+        id: id.to_string(),
+        label: id.to_string(),
+        api_key_source: "env:OPENROUTER_API_KEY".to_string(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
         last_authenticated_at: None,
@@ -1621,6 +1685,16 @@ fn delete_account_requests_refresh_for_all_providers() {
                     .synthetic_managed_accounts
                     .push(synthetic_account("remove"));
                 app.config.selected_synthetic_account_ids = vec![keep_id.to_string()];
+                "remove".to_string()
+            }
+            ProviderId::OpenRouter => {
+                app.config
+                    .openrouter_managed_accounts
+                    .push(openrouter_account(keep_id));
+                app.config
+                    .openrouter_managed_accounts
+                    .push(openrouter_account("remove"));
+                app.config.selected_openrouter_account_ids = vec![keep_id.to_string()];
                 "remove".to_string()
             }
             ProviderId::Antigravity => {

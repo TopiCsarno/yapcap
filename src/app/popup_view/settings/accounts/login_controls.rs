@@ -5,14 +5,17 @@ use super::super::super::{
     account_import_button, fl, row, widget,
 };
 use crate::app::login::{
-    KimiLoginFlow, LoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow, SyntheticLoginFlow,
-    ZaiLoginFlow,
+    KimiLoginFlow, LoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow, OpenRouterLoginFlow,
+    SyntheticLoginFlow, ZaiLoginFlow,
 };
 use crate::providers::grok::{GrokLoginState, GrokLoginStatus};
 use crate::providers::kimi::login::{KimiLoginEvent, KimiLoginState, KimiLoginStatus};
 use crate::providers::minimax::{MinimaxLoginEvent, MinimaxLoginState, MinimaxLoginStatus};
 use crate::providers::opencode_go::login::{
     OpenCodeGoLoginEvent, OpenCodeGoLoginState, OpenCodeGoLoginStatus,
+};
+use crate::providers::openrouter::login::{
+    OpenRouterLoginEvent, OpenRouterLoginState, OpenRouterLoginStatus,
 };
 use crate::providers::synthetic::login::{
     SyntheticLoginEvent, SyntheticLoginState, SyntheticLoginStatus,
@@ -33,6 +36,10 @@ fn kimi_login_message(event: KimiLoginEvent) -> Message {
 
 fn synthetic_login_message(event: SyntheticLoginEvent) -> Message {
     SyntheticLoginFlow::wrap_event(event)
+}
+
+fn openrouter_login_message(event: OpenRouterLoginEvent) -> Message {
+    OpenRouterLoginFlow::wrap_event(event)
 }
 
 fn opencode_go_login_message(event: OpenCodeGoLoginEvent) -> Message {
@@ -815,6 +822,87 @@ pub(super) fn synthetic_login_controls(
     Element::from(content)
 }
 
+pub(super) fn openrouter_login_controls(
+    login: Option<&OpenRouterLoginState>,
+    enabled: bool,
+) -> Element<'_, Message> {
+    let Some(login) = login else {
+        return account_add_button(
+            fl!("account-add"),
+            enabled.then_some(Message::StartLogin(crate::model::ProviderId::OpenRouter)),
+        );
+    };
+
+    let mut content = if let Some(error) = &login.error {
+        cosmic::iced::widget::column![
+            widget::text(openrouter_login_status(login)).size(13),
+            widget::text(error).size(13)
+        ]
+        .spacing(10)
+    } else {
+        cosmic::iced::widget::column![widget::text(openrouter_login_status(login)).size(13)]
+            .spacing(10)
+    };
+
+    content = content.width(Length::Fill);
+
+    if login.status == OpenRouterLoginStatus::Editing {
+        content = content.push(widget::text(fl!("openrouter-api-key-placeholder")).size(12));
+        content = content.push(
+            widget::text_input::secure_input(
+                fl!("openrouter-api-key-placeholder"),
+                &login.api_key,
+                Some(openrouter_login_message(
+                    OpenRouterLoginEvent::ApiKeyVisibilityToggled,
+                )),
+                !login.api_key_visible,
+            )
+            .on_input(|api_key| {
+                openrouter_login_message(OpenRouterLoginEvent::ApiKeyChanged(api_key))
+            })
+            .on_submit(|_| openrouter_login_message(OpenRouterLoginEvent::Saved))
+            .width(Length::Fill),
+        );
+        if login.api_key_from_opencode {
+            content = content
+                .push(widget::text(fl!("openrouter-api-key-imported-from-opencode")).size(12));
+        }
+        content = content.push(widget::text(fl!("account-label")).size(12));
+        content = content.push(
+            widget::text_input(fl!("account-label"), &login.label)
+                .on_input(|label| {
+                    openrouter_login_message(OpenRouterLoginEvent::LabelChanged(label))
+                })
+                .width(Length::Fill),
+        );
+        content = content.push(
+            row![
+                widget::button::standard(fl!("account-add")).on_press_maybe(
+                    enabled.then_some(openrouter_login_message(OpenRouterLoginEvent::Saved)),
+                ),
+                widget::button::text(fl!("account-cancel")).on_press_maybe(
+                    enabled.then_some(Message::CancelLogin(crate::model::ProviderId::OpenRouter))
+                ),
+            ]
+            .spacing(8),
+        );
+    } else {
+        content = content.push(
+            row![
+                widget::button::text(fl!("account-add-another")).on_press_maybe(
+                    enabled.then_some(Message::StartLogin(crate::model::ProviderId::OpenRouter))
+                ),
+                widget::button::text(fl!("account-dismiss")).on_press_maybe(
+                    enabled.then_some(Message::CancelLogin(crate::model::ProviderId::OpenRouter))
+                ),
+            ]
+            .spacing(8),
+        );
+    }
+
+    Element::from(content)
+}
+
 fn synthetic_login_status(login: &SyntheticLoginState) -> String {
     match login.status {
         SyntheticLoginStatus::Editing => fl!("synthetic-login-editing"),
@@ -822,6 +910,16 @@ fn synthetic_login_status(login: &SyntheticLoginState) -> String {
             .error
             .clone()
             .unwrap_or_else(|| fl!("synthetic-login-failed")),
+    }
+}
+
+fn openrouter_login_status(login: &OpenRouterLoginState) -> String {
+    match login.status {
+        OpenRouterLoginStatus::Editing => fl!("openrouter-login-editing"),
+        OpenRouterLoginStatus::Failed => login
+            .error
+            .clone()
+            .unwrap_or_else(|| fl!("openrouter-login-failed")),
     }
 }
 

@@ -1,0 +1,332 @@
+use super::*;
+
+#[test]
+fn panel_button_size_stays_fixed_with_multiple_stored_accounts() {
+    let core = cosmic::Core::default();
+    let mut config = Config {
+        panel_codex_account_ids: vec!["codex-1".to_string()],
+        ..Config::default()
+    };
+    let mut one_account = AppState::empty();
+    one_account.upsert_account(ProviderAccountRuntimeState::empty(
+        ProviderId::Codex,
+        "codex-1",
+        "Codex 1",
+    ));
+    let mut two_accounts = one_account.clone();
+    two_accounts.upsert_account(ProviderAccountRuntimeState::empty(
+        ProviderId::Codex,
+        "codex-2",
+        "Codex 2",
+    ));
+
+    for style in [
+        PanelIconStyle::LogoAndBars,
+        PanelIconStyle::BarsOnly,
+        PanelIconStyle::LogoAndPercent,
+        PanelIconStyle::PercentOnly,
+    ] {
+        config.panel_icon_style = style;
+        assert_eq!(
+            panel_button_size(&core, &one_account, &config),
+            panel_button_size(&core, &two_accounts, &config)
+        );
+        assert_eq!(
+            panel_button_size(&core, &one_account, &config),
+            applet_button_size(&core, style)
+        );
+    }
+}
+
+#[test]
+fn panel_cells_skip_unknown_flagged_accounts() {
+    let state = AppState::empty();
+    let config = Config {
+        panel_codex_account_ids: vec!["unknown".to_string()],
+        ..Config::default()
+    };
+
+    assert!(panel_cells(&state, &config).is_empty());
+    let core = cosmic::Core::default();
+    assert_eq!(
+        panel_button_size(&core, &state, &config),
+        applet_fallback_button_size(&core)
+    );
+}
+
+#[test]
+fn panel_cells_require_flags_even_when_accounts_are_selected() {
+    let mut state = AppState::empty();
+    state.upsert_account(ProviderAccountRuntimeState::empty(
+        ProviderId::Codex,
+        "codex-1",
+        "Codex",
+    ));
+
+    state
+        .provider_mut(ProviderId::Codex)
+        .unwrap()
+        .selected_account_ids = vec!["codex-1".to_string()];
+    let mut config = Config::default();
+    assert!(panel_cells(&state, &config).is_empty());
+    let core = cosmic::Core::default();
+    assert_eq!(
+        panel_button_size(&core, &state, &config),
+        applet_fallback_button_size(&core)
+    );
+
+    config.panel_codex_account_ids = vec!["codex-1".to_string()];
+    let cells = panel_cells(&state, &config);
+    assert_eq!(cells.len(), 1);
+    assert_eq!(cells[0].layout, AppletBarLayout::two_bar(0.0, 0.0));
+}
+
+#[test]
+fn panel_cells_skip_disabled_providers() {
+    let mut state = AppState::empty();
+    state.upsert_provider(ProviderRuntimeState::disabled(ProviderId::Codex));
+    state.upsert_account(ProviderAccountRuntimeState::empty(
+        ProviderId::Codex,
+        "codex-1",
+        "Codex",
+    ));
+
+    let config = Config {
+        panel_codex_account_ids: vec!["codex-1".to_string()],
+        ..Config::default()
+    };
+    assert!(panel_cells(&state, &config).is_empty());
+}
+
+#[test]
+fn panel_cells_follow_provider_and_account_order_not_flag_order() {
+    let mut state = AppState::empty();
+    let mut config = Config::default();
+    for provider in ProviderId::ALL.into_iter().rev() {
+        for id in ["second", "first"] {
+            state.upsert_account(ProviderAccountRuntimeState::empty(provider, id, id));
+        }
+        *config.panel_account_ids_mut(provider) = vec![
+            "first".to_string(),
+            "unknown".to_string(),
+            "second".to_string(),
+            "first".to_string(),
+        ];
+    }
+
+    let cells = panel_cells(&state, &config);
+    let identities = cells
+        .iter()
+        .map(|cell| (cell.account.provider, cell.account.account_id.as_str()))
+        .collect::<Vec<_>>();
+    let expected = ProviderId::ALL
+        .into_iter()
+        .flat_map(|provider| [(provider, "second"), (provider, "first")])
+        .collect::<Vec<_>>();
+    assert_eq!(identities, expected);
+}
+
+#[test]
+fn panel_button_size_grows_with_flagged_accounts() {
+    let core = cosmic::Core::default();
+    let state = state_with_account_percents(&[30.0, 60.0, 90.0]);
+    let (major, minor) = core.applet.suggested_padding(false);
+    let padding = f32::from(
+        2 * if core.applet.is_horizontal() {
+            major
+        } else {
+            minor
+        },
+    );
+    for style in [
+        PanelIconStyle::LogoAndBars,
+        PanelIconStyle::BarsOnly,
+        PanelIconStyle::LogoAndPercent,
+        PanelIconStyle::PercentOnly,
+    ] {
+        let mut config = Config {
+            panel_icon_style: style,
+            ..Config::default()
+        };
+        let (single_width, height) = applet_button_size(&core, style);
+        let step = single_width - padding + crate::app::APPLET_CELL_SPACING;
+        let mut expected_width = single_width;
+        for id in ["codex-0", "codex-1", "codex-2"] {
+            config.panel_codex_account_ids.push(id.to_string());
+            assert_eq!(
+                panel_button_size(&core, &state, &config),
+                (expected_width, height)
+            );
+            expected_width += step;
+        }
+    }
+}
+
+#[test]
+fn panel_suggested_bounds_track_flagged_cells_and_empty_fallback() {
+    let mut app = test_app(None);
+    app.state = state_with_account_percents(&[30.0, 60.0]);
+    app.config.panel_codex_account_ids = vec!["codex-0".to_string(), "codex-1".to_string()];
+    app.sync_panel_suggested_bounds();
+    let (width, height) = panel_button_size(&app.core, &app.state, &app.config);
+    assert_eq!(
+        app.core.applet.suggested_bounds,
+        Some(cosmic::iced::Size::new(width, height))
+    );
+
+    app.config.panel_codex_account_ids.clear();
+    app.sync_panel_suggested_bounds();
+    let (width, height) = applet_fallback_button_size(&app.core);
+    assert_eq!(
+        app.core.applet.suggested_bounds,
+        Some(cosmic::iced::Size::new(width, height))
+    );
+}
+
+#[test]
+fn panel_cells_use_first_panel_window_and_global_amount_format() {
+    let mut state = AppState::empty();
+    let mut account = ProviderAccountRuntimeState::empty(ProviderId::Codex, "codex-1", "Codex");
+    account.snapshot = Some(UsageSnapshot {
+        provider: ProviderId::Codex,
+        source: "test".to_string(),
+        updated_at: Utc::now(),
+        headline: UsageHeadline(0),
+        windows: vec![
+            UsageWindow {
+                label: "Session".to_string(),
+                used_percent: 86.5,
+                reset_at: None,
+                window_seconds: None,
+                reset_description: None,
+                group: None,
+            },
+            UsageWindow {
+                label: "Weekly".to_string(),
+                used_percent: 42.0,
+                reset_at: None,
+                window_seconds: None,
+                reset_description: None,
+                group: None,
+            },
+        ],
+        provider_cost: None,
+        extra_usage: None,
+        identity: ProviderIdentity::default(),
+    });
+
+    state
+        .provider_mut(ProviderId::Codex)
+        .unwrap()
+        .selected_account_ids = vec!["codex-1".to_string()];
+    state.upsert_account(account);
+
+    let mut config = Config {
+        panel_codex_account_ids: vec!["codex-1".to_string()],
+        usage_amount_format: UsageAmountFormat::Used,
+        ..Config::default()
+    };
+    let percents_used = panel_cells(&state, &config)[0].layout;
+    assert_eq!(percents_used.primary, 86.5);
+    assert_eq!(percents_used.secondary, Some(42.0));
+
+    config.usage_amount_format = UsageAmountFormat::Left;
+    let percents_left = panel_cells(&state, &config)[0].layout;
+    assert_eq!(percents_left.primary, 13.5);
+}
+
+#[test]
+fn panel_cells_use_each_flagged_account_without_changing_popup_selection() {
+    let state = state_with_account_percents(&[30.0, 90.0]);
+    let config = Config {
+        panel_codex_account_ids: vec!["codex-1".to_string(), "codex-0".to_string()],
+        usage_amount_format: UsageAmountFormat::Used,
+        ..Config::default()
+    };
+
+    let cells = panel_cells(&state, &config);
+
+    assert_eq!(cells[0].layout.primary, 30.0);
+    assert_eq!(cells[1].layout.primary, 90.0);
+    assert_eq!(
+        state.active_account(ProviderId::Codex).unwrap().account_id,
+        "codex-0"
+    );
+}
+
+#[test]
+fn panel_cells_fall_back_to_each_providers_legacy_snapshot() {
+    let mut state = state_with_account_percents(&[30.0, 90.0]);
+    let legacy = state.provider_accounts[1].snapshot.take();
+    state
+        .provider_mut(ProviderId::Codex)
+        .unwrap()
+        .legacy_display_snapshot = legacy;
+    let mut other_legacy = state.provider_accounts[0].snapshot.clone().unwrap();
+    other_legacy.provider = ProviderId::Minimax;
+    other_legacy.windows[0].used_percent = 60.0;
+    state
+        .provider_mut(ProviderId::Minimax)
+        .unwrap()
+        .legacy_display_snapshot = Some(other_legacy);
+    state.upsert_account(ProviderAccountRuntimeState::empty(
+        ProviderId::Minimax,
+        "minimax-0",
+        "Minimax",
+    ));
+    let config = Config {
+        panel_codex_account_ids: vec!["codex-0".to_string(), "codex-1".to_string()],
+        panel_minimax_account_ids: vec!["minimax-0".to_string()],
+        usage_amount_format: UsageAmountFormat::Used,
+        ..Config::default()
+    };
+
+    let cells = panel_cells(&state, &config);
+
+    assert_eq!(
+        cells
+            .iter()
+            .map(|cell| cell.layout.primary)
+            .collect::<Vec<_>>(),
+        [30.0, 90.0, 60.0]
+    );
+}
+
+fn state_with_account_percents(percents: &[f32]) -> AppState {
+    let mut state = AppState::empty();
+    let selected_account_ids = percents
+        .iter()
+        .enumerate()
+        .map(|(i, _)| format!("codex-{i}"))
+        .collect::<Vec<_>>();
+    state
+        .provider_mut(ProviderId::Codex)
+        .unwrap()
+        .selected_account_ids = selected_account_ids;
+
+    for (i, percent) in percents.iter().enumerate() {
+        let id = format!("codex-{i}");
+        let mut account =
+            ProviderAccountRuntimeState::empty(ProviderId::Codex, id.clone(), "Codex");
+        account.snapshot = Some(UsageSnapshot {
+            provider: ProviderId::Codex,
+            source: "test".to_string(),
+            updated_at: Utc::now(),
+            headline: UsageHeadline(0),
+            windows: vec![UsageWindow {
+                label: "Session".to_string(),
+                used_percent: *percent,
+                reset_at: None,
+                window_seconds: None,
+                reset_description: None,
+                group: None,
+            }],
+            provider_cost: None,
+            extra_usage: None,
+            identity: ProviderIdentity::default(),
+        });
+        state.upsert_account(account);
+    }
+
+    state
+}

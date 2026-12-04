@@ -12,6 +12,7 @@ use super::{
     GeminiLoginEvent, GrokLoginEvent, Handle, KimiLoginEvent, Message, MinimaxLoginEvent,
     OpenCodeGoLoginEvent, ProviderId, SyntheticLoginEvent, Task, runtime,
 };
+use crate::providers::registry;
 
 pub(crate) trait LoginFlow: Sized {
     type State: Clone;
@@ -122,6 +123,17 @@ fn begin_login<F: LoginFlow>(
     task
 }
 
+fn write_login_config(
+    app: &mut AppModel,
+    provider: ProviderId,
+    apply: impl FnOnce(&mut Config),
+) -> bool {
+    app.write_config(|new_config| {
+        apply(new_config);
+        registry::sync_panel_ids_with_discoveries(new_config, provider);
+    })
+}
+
 fn apply_login_success(
     app: &mut AppModel,
     provider: ProviderId,
@@ -136,7 +148,7 @@ fn apply_login_success(
         account_id,
         "login flow succeeded"
     );
-    if !app.write_config(|new_config| apply(new_config)) {
+    if !write_login_config(app, provider, apply) {
         tracing::warn!(
             process_id = %app.process_info.id,
             provider = provider.label(),
@@ -157,7 +169,7 @@ pub(super) fn apply_login_success_checked(
     account_id: String,
     apply: impl FnOnce(&mut Config),
 ) -> Result<Task<Message>, ()> {
-    if !app.write_config(|new_config| apply(new_config)) {
+    if !write_login_config(app, provider, apply) {
         return Err(());
     }
     tracing::info!(

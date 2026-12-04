@@ -12,6 +12,7 @@ mod provider_assets;
 #[cfg(test)]
 mod reauth_sync_tests;
 mod refresh;
+mod refresh_scheduling;
 mod session;
 mod state;
 #[cfg(test)]
@@ -19,17 +20,11 @@ mod tests;
 mod window;
 
 pub(crate) use self::applet::applet_settings;
-use self::applet::{
-    applet_button, applet_fallback_indicator, applet_indicator, panel_button_size,
-    panel_fallback_active, select_provider,
-};
+use self::applet::{applet_button, panel_button_size, panel_indicator, select_provider};
 use self::popup_view::ProviderLoginStates;
 use self::provider_assets::{provider_icon_handle, provider_icon_variant};
-use self::refresh::{
-    RefreshSkipDiagnostics, automatic_refresh_provider_tasks_for_process,
-    refresh_provider_account_statuses_task, refresh_provider_task_for_process,
-    selected_account_refresh_due,
-};
+use self::refresh::refresh_provider_account_statuses_task;
+use self::refresh_scheduling::ProviderRefreshBatch;
 use self::window::{
     format_retry_delay, open_url, update_check_task, update_retry_delay, update_retry_task,
 };
@@ -91,6 +86,7 @@ use std::time::Duration;
 const AUTOMATIC_REFRESH_POLL_INTERVAL_SECS: u64 = 10;
 const APPLET_BAR_WIDTH_HEIGHT_MULTIPLIER: u16 = 2;
 const APPLET_ICON_GAP: f32 = 6.0;
+const APPLET_CELL_SPACING: f32 = 6.0;
 const APPLET_PERCENT_GLYPH_WIDTH: f32 = 7.25;
 const APPLET_PERCENT_CELL_HORIZONTAL_PAD: f32 = 8.0;
 const UPDATE_RETRY_INITIAL_SECS: u64 = 15;
@@ -124,6 +120,8 @@ pub struct AppModel {
     shared_control: SharedControlState,
     process_info: ProcessInfo,
     refresh_owner: Option<RefreshOwner>,
+    refresh_batches: Vec<ProviderRefreshBatch>,
+    next_refresh_batch_token: u64,
     codex_login: Option<CodexLoginState>,
     codex_login_handle: Option<Handle>,
     claude_login: Option<ClaudeLoginState>,
@@ -200,6 +198,7 @@ pub enum Message {
     NavigateTo(PopupRoute),
     SetProviderEnabled(ProviderId, bool),
     ToggleAccountSelection(ProviderId, String),
+    ToggleAccountPanelFlag(ProviderId, String),
     PageProviderAccount(PagerDirection),
     PageProviderViewport(PagerDirection),
     DeleteAccount(ProviderId, String),
@@ -260,6 +259,7 @@ impl cosmic::Application for AppModel {
                     Err((_errors, cfg)) => cfg,
                 };
                 let mut changed = crate::config::migrate_provider_enablement(&ctx, &mut config);
+                changed |= crate::config::migrate_panel_account_flags(&ctx, &mut config);
                 changed |= registry::startup_sync(&mut config);
                 changed |= demo_env::strip_leaked_state(&mut config);
                 if changed {
@@ -295,8 +295,7 @@ impl cosmic::Application for AppModel {
         crate::debug_env::apply(&mut state);
         demo_env::apply(&initial_config, &mut state);
         let selected_provider = select_provider(initial_config.selected_provider, &state);
-        let (applet_width, applet_height) =
-            panel_button_size(&core, &state, initial_config.panel_icon_style);
+        let (applet_width, applet_height) = panel_button_size(&core, &state, &initial_config);
         core.applet.suggested_bounds = Some(Size::new(applet_width, applet_height));
         let mut app = AppModel {
             core,
@@ -313,6 +312,8 @@ impl cosmic::Application for AppModel {
             shared_control,
             process_info,
             refresh_owner,
+            refresh_batches: Vec::new(),
+            next_refresh_batch_token: 1,
             codex_login: None,
             codex_login_handle: None,
             claude_login: None,
@@ -384,18 +385,8 @@ impl cosmic::Application for AppModel {
     }
 
     fn view(&self) -> Element<'_, Self::Message> {
-        let indicator = if panel_fallback_active(&self.state) {
-            applet_fallback_indicator(&self.core)
-        } else {
-            applet_indicator(
-                &self.state,
-                self.selected_provider,
-                self.config.panel_icon_style,
-                self.config.usage_amount_format,
-                &self.core,
-            )
-        };
-        let size = panel_button_size(&self.core, &self.state, self.config.panel_icon_style);
+        let indicator = panel_indicator(&self.state, &self.config, &self.core);
+        let size = panel_button_size(&self.core, &self.state, &self.config);
         let button: Element<'_, Message> = applet_button(&self.core, size, indicator)
             .on_press(Message::TogglePopup)
             .into();
@@ -477,7 +468,7 @@ impl AppModel {
     fn handle_message_task(&mut self, message: Message) -> Option<Task<Message>> {
         match message {
             Message::UpdateConfig(config, keys) => {
-                self.on_config_update(*config, &keys);
+                return Some(self.on_config_update(*config, &keys));
             }
             Message::UpdateSharedRuntime(shared_runtime, keys) => {
                 if keys.is_empty() || keys.contains(&"app_state") {
@@ -570,6 +561,9 @@ impl AppModel {
             }
             Message::ToggleAccountSelection(provider, account_id) => {
                 return Some(self.toggle_account_selection(provider, &account_id));
+            }
+            Message::ToggleAccountPanelFlag(provider, account_id) => {
+                return Some(self.handle_toggle_account_panel_flag(provider, &account_id));
             }
             Message::DeleteAccount(provider, account_id) => {
                 return Some(self.delete_account(provider, &account_id));
@@ -718,18 +712,6 @@ impl AppModel {
         }
     }
 
-    fn automatic_refresh_task(&mut self) -> Task<Message> {
-        let refresh_process = self.refresh_task_process();
-        owner_automatic_refresh_task(
-            self.refresh_owner.as_ref(),
-            &self.process_info,
-            self.owner_status(),
-            &self.config,
-            &mut self.state,
-            refresh_process,
-        )
-    }
-
     fn handle_refresh_now(&mut self) -> Task<Message> {
         let requested_provider_count = ProviderId::ALL
             .into_iter()
@@ -764,37 +746,6 @@ impl AppModel {
             }
         }
         self.handle_shared_control_update(shared_control)
-    }
-
-    fn handle_shared_control_update(
-        &mut self,
-        shared_control: SharedControlState,
-    ) -> Task<Message> {
-        if shared_control.generation <= self.shared_control.generation {
-            return Task::none();
-        }
-        tracing::info!(
-            process_id = %self.process_info.id,
-            owner_status = if self.refresh_owner.is_some() { "owner" } else { "non_owner" },
-            generation = shared_control.generation,
-            request_count = shared_control.requests.len(),
-            "shared control observed"
-        );
-        self.shared_control = shared_control;
-        let refresh_process = self.refresh_task_process();
-        let (task, consumed_providers) = owner_shared_control_refresh_task(
-            self.refresh_owner.as_ref(),
-            &self.process_info,
-            self.owner_status(),
-            &self.config,
-            &mut self.state,
-            &self.shared_control,
-            refresh_process,
-        );
-        if !consumed_providers.is_empty() {
-            self.consume_shared_refresh_requests(&consumed_providers);
-        }
-        task
     }
 
     fn handle_provider_account_statuses_refreshed(
@@ -834,231 +785,6 @@ fn startup_task(
             cursor_status_task,
             ownership_task,
         ])
-    }
-}
-
-fn owner_automatic_refresh_task(
-    refresh_owner: Option<&RefreshOwner>,
-    process_info: &ProcessInfo,
-    owner_status: &'static str,
-    config: &Config,
-    state: &mut AppState,
-    process: RefreshProcessContext,
-) -> Task<Message> {
-    if refresh_owner.is_none() {
-        return Task::none();
-    }
-    if runtime::resolve_stale_refreshes(state) {
-        runtime::persist_state_as(
-            state,
-            "stale_refresh_resolved",
-            Some(SharedStateWriter {
-                process_id: &process_info.id,
-                owner_status,
-            }),
-        );
-    }
-    let task = automatic_refresh_provider_tasks_for_process(config, state, Some(process));
-    if task.units() > 0 {
-        runtime::persist_state_as(
-            state,
-            "automatic_refresh_started",
-            Some(SharedStateWriter {
-                process_id: &process_info.id,
-                owner_status,
-            }),
-        );
-    }
-    task
-}
-
-fn owner_shared_control_refresh_task(
-    refresh_owner: Option<&RefreshOwner>,
-    process_info: &ProcessInfo,
-    owner_status: &'static str,
-    config: &Config,
-    state: &mut AppState,
-    shared_control: &SharedControlState,
-    process: RefreshProcessContext,
-) -> (Task<Message>, Vec<ProviderId>) {
-    if refresh_owner.is_none() {
-        return (Task::none(), Vec::new());
-    }
-    if apply_requested_reauthentications(state, shared_control) {
-        runtime::persist_state_as(
-            state,
-            "shared_reauthentication_applied",
-            Some(SharedStateWriter {
-                process_id: &process_info.id,
-                owner_status,
-            }),
-        );
-    }
-
-    let mut consumed_providers = Vec::new();
-    let request_count = shared_control.requests.len();
-    let mut evaluation = SharedRefreshEvaluationLog::from_requests(shared_control);
-    let providers = shared_control
-        .requests
-        .iter()
-        .filter_map(|request| {
-            let force = matches!(
-                request.reason,
-                RefreshRequestReason::User | RefreshRequestReason::AccountAction
-            );
-            if !state
-                .provider(request.provider)
-                .is_some_and(|entry| entry.enabled)
-            {
-                evaluation.record_outcome(request.provider, "disabled");
-                consumed_providers.push(request.provider);
-                return None;
-            }
-            let Some(provider_state) = state.provider(request.provider) else {
-                evaluation.record_outcome(request.provider, "missing_provider_state");
-                return Some((request.provider, force));
-            };
-            if provider_state.is_refreshing {
-                evaluation.record_outcome(request.provider, "already_refreshing");
-                consumed_providers.push(request.provider);
-                return None;
-            }
-            if provider_state.account_status != AccountSelectionStatus::Ready {
-                let diagnostics = RefreshSkipDiagnostics::for_provider(state, request.provider);
-                let skip_reason = diagnostics.not_ready_reason();
-                evaluation.record_outcome(request.provider, skip_reason);
-                consumed_providers.push(request.provider);
-                return None;
-            }
-            Some((request.provider, force))
-        })
-        .collect::<Vec<_>>();
-
-    let tasks = providers
-        .into_iter()
-        .map(|(provider, force)| {
-            refresh_provider_task_for_process(config, state, provider, Some(process.clone()), force)
-        })
-        .filter(|task| task.units() > 0)
-        .collect::<Vec<_>>();
-
-    tracing::info!(
-        process_id = %process_info.id,
-        owner_status,
-        generation = shared_control.generation,
-        request_count,
-        scheduled_provider_count = tasks.len(),
-        skipped_provider_count = consumed_providers.len(),
-        unresolved_provider_count = request_count
-            .saturating_sub(tasks.len())
-            .saturating_sub(consumed_providers.len()),
-        request_reasons = %evaluation.request_reasons(),
-        requesters = %evaluation.requesters(),
-        outcomes = %evaluation.outcomes(),
-        "owner evaluated shared refresh requests"
-    );
-
-    if tasks.is_empty() {
-        (Task::none(), consumed_providers)
-    } else {
-        runtime::persist_state_as(
-            state,
-            "shared_refresh_started",
-            Some(SharedStateWriter {
-                process_id: &process_info.id,
-                owner_status,
-            }),
-        );
-        (Task::batch(tasks), consumed_providers)
-    }
-}
-
-fn apply_requested_reauthentications(
-    state: &mut AppState,
-    shared_control: &SharedControlState,
-) -> bool {
-    let mut applied = false;
-    for request in &shared_control.requests {
-        for account_id in &request.reauthenticated_account_ids {
-            runtime::mark_account_reauthenticated(state, request.provider, account_id);
-            applied = true;
-        }
-    }
-    applied
-}
-
-#[derive(Default)]
-struct SharedRefreshEvaluationLog {
-    user_request_count: usize,
-    account_action_request_count: usize,
-    provider_selected_request_count: usize,
-    requesters: Vec<String>,
-    outcomes: Vec<String>,
-}
-
-impl SharedRefreshEvaluationLog {
-    fn from_requests(shared_control: &SharedControlState) -> Self {
-        let mut summary = Self::default();
-        for request in &shared_control.requests {
-            if !summary.requesters.contains(&request.requesting_process_id) {
-                summary
-                    .requesters
-                    .push(request.requesting_process_id.clone());
-            }
-            match request.reason {
-                RefreshRequestReason::User => summary.user_request_count += 1,
-                RefreshRequestReason::AccountAction => summary.account_action_request_count += 1,
-                RefreshRequestReason::ProviderSelected => {
-                    summary.provider_selected_request_count += 1;
-                }
-            }
-        }
-        summary
-    }
-
-    fn record_outcome(&mut self, provider: ProviderId, outcome: &str) {
-        self.outcomes
-            .push(format!("{}:{outcome}", provider.label()));
-    }
-
-    fn request_reasons(&self) -> String {
-        let mut reasons = Vec::new();
-        if self.user_request_count > 0 {
-            reasons.push(format!("user:{}", self.user_request_count));
-        }
-        if self.account_action_request_count > 0 {
-            reasons.push(format!(
-                "account_action:{}",
-                self.account_action_request_count
-            ));
-        }
-        if self.provider_selected_request_count > 0 {
-            reasons.push(format!(
-                "provider_selected:{}",
-                self.provider_selected_request_count
-            ));
-        }
-        if reasons.is_empty() {
-            "none".to_string()
-        } else {
-            reasons.join(",")
-        }
-    }
-
-    fn requesters(&self) -> String {
-        if self.requesters.is_empty() {
-            "none".to_string()
-        } else {
-            self.requesters.join(",")
-        }
-    }
-
-    fn outcomes(&self) -> String {
-        if self.outcomes.is_empty() {
-            "none".to_string()
-        } else {
-            self.outcomes.join(",")
-        }
     }
 }
 

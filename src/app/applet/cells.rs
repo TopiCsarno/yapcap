@@ -32,7 +32,9 @@ pub(in crate::app) fn panel_cells<'a>(state: &'a AppState, config: &Config) -> V
             cells.push(PanelCell {
                 account,
                 layout: applet_bar_layout(
-                    snapshot.and_then(|snapshot| snapshot.applet_windows()),
+                    snapshot.and_then(|snapshot| {
+                        snapshot.applet_windows_for_group(config.pinned_quota_group(provider))
+                    }),
                     now,
                     config.usage_amount_format,
                 ),

@@ -257,3 +257,7 @@ quota-full = Full
 full-in-days-hours = Full in { $days }d { $hours }h
 full-in-hours-minutes = Full in { $hours }h { $mins }m
 full-in-minutes = Full in { $mins }m
+
+## Quota group pinning
+quota-group-pin-tooltip = Pin to panel
+quota-group-unpin-tooltip = Pinned to panel — click to unpin (auto)

@@ -1170,6 +1170,36 @@ fn applet_bar_layout_preserves_single_bar_shape() {
     assert_eq!(layout, AppletBarLayout::single_bar(37.5));
 }
 
+#[test]
+fn toggle_pinned_quota_group_persists_and_unpins_on_second_toggle() {
+    let mut app = test_app(None);
+    assert_eq!(app.config.pinned_quota_group(ProviderId::Antigravity), None);
+
+    let _ = app.handle_message(Message::TogglePinnedQuotaGroup(
+        ProviderId::Antigravity,
+        "Gemini Models".to_string(),
+    ));
+    assert_eq!(
+        app.config.pinned_quota_group(ProviderId::Antigravity),
+        Some("Gemini Models")
+    );
+
+    let _ = app.handle_message(Message::TogglePinnedQuotaGroup(
+        ProviderId::Antigravity,
+        "Claude and GPT models".to_string(),
+    ));
+    assert_eq!(
+        app.config.pinned_quota_group(ProviderId::Antigravity),
+        Some("Claude and GPT models")
+    );
+
+    let _ = app.handle_message(Message::TogglePinnedQuotaGroup(
+        ProviderId::Antigravity,
+        "Claude and GPT models".to_string(),
+    ));
+    assert_eq!(app.config.pinned_quota_group(ProviderId::Antigravity), None);
+}
+
 pub(super) fn persist_config(app: &mut AppModel) {
     let config = app.config.clone();
     app.write_config(|new_config| *new_config = config);

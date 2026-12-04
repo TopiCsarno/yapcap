@@ -330,3 +330,80 @@ fn state_with_account_percents(percents: &[f32]) -> AppState {
 
     state
 }
+
+fn grouped_state(provider: ProviderId, id: &str, windows: Vec<UsageWindow>) -> AppState {
+    let mut account = ProviderAccountRuntimeState::empty(provider, id, "Account");
+    account.snapshot = Some(UsageSnapshot {
+        provider,
+        source: "test".to_string(),
+        updated_at: Utc::now(),
+        headline: UsageHeadline(0),
+        windows,
+        provider_cost: None,
+        extra_usage: None,
+        identity: ProviderIdentity::default(),
+    });
+    let mut state = AppState::empty();
+    state.provider_mut(provider).unwrap().enabled = true;
+    state.upsert_account(account);
+    state
+}
+
+fn grouped(label: &str, group: &str, used: f32, secs: i64) -> UsageWindow {
+    UsageWindow {
+        label: label.to_string(),
+        used_percent: used,
+        reset_at: None,
+        window_seconds: Some(secs),
+        reset_description: None,
+        group: Some(group.to_string()),
+    }
+}
+
+fn two_group_windows() -> Vec<UsageWindow> {
+    vec![
+        grouped("Weekly Limit", "Gemini Models", 20.0, 7 * 24 * 3600),
+        grouped("Five Hour Limit", "Gemini Models", 10.0, 5 * 3600),
+        grouped("Weekly Limit", "Claude and GPT models", 80.0, 7 * 24 * 3600),
+        grouped("Five Hour Limit", "Claude and GPT models", 60.0, 5 * 3600),
+    ]
+}
+
+#[test]
+fn antigravity_panel_cell_follows_pinned_group_and_ignores_stale_pin() {
+    let state = grouped_state(ProviderId::Antigravity, "ag-1", two_group_windows());
+    let mut config = Config {
+        panel_antigravity_account_ids: vec!["ag-1".to_string()],
+        ..Config::default()
+    };
+
+    let auto = panel_cells(&state, &config);
+    assert_eq!(auto[0].layout.primary, 60.0);
+    assert_eq!(auto[0].layout.secondary, Some(80.0));
+
+    config.toggle_pinned_quota_group(ProviderId::Antigravity, "Gemini Models");
+    let pinned = panel_cells(&state, &config);
+    assert_eq!(pinned[0].layout.primary, 10.0);
+    assert_eq!(pinned[0].layout.secondary, Some(20.0));
+
+    config.pinned_quota_groups.clear();
+    config.toggle_pinned_quota_group(ProviderId::Antigravity, "Gone");
+    let stale = panel_cells(&state, &config);
+    assert_eq!(stale[0].layout.primary, 60.0);
+}
+
+#[test]
+fn zai_panel_cell_uses_generic_group_selection_and_pin() {
+    let state = grouped_state(ProviderId::Zai, "zai-1", two_group_windows());
+    let mut config = Config {
+        panel_zai_account_ids: vec!["zai-1".to_string()],
+        ..Config::default()
+    };
+
+    assert_eq!(panel_cells(&state, &config)[0].layout.primary, 60.0);
+
+    config.toggle_pinned_quota_group(ProviderId::Zai, "Gemini Models");
+    let pinned = panel_cells(&state, &config);
+    assert_eq!(pinned[0].layout.primary, 10.0);
+    assert_eq!(pinned[0].layout.secondary, Some(20.0));
+}

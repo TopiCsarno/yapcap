@@ -101,12 +101,19 @@ by hand:
 
 ## Debugging
 
-- `TANKEN_DEMO=1 cargo run` runs with synthetic accounts. Demo mode writes to the
-  real config and state dirs, so point `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, and
-  `XDG_CACHE_HOME` at a temp dir when trying it. Leaked `tanken-demo:` ids are
-  stripped on the next normal start.
-- Provider endpoints and tokens can be overridden with `TANKEN_*` env vars; each
-  provider's `AGENTS.md` lists them.
+- `TANKEN_DEMO=1 cargo run` (debug builds only) runs with synthetic accounts.
+  Demo data stays in memory: `write_config` and runtime persistence skip disk
+  while it is active. Startup still writes the real config, because
+  `AppModel::init` persists enablement and panel-flag migrations and
+  `registry::startup_sync` before the demo data is applied. Point
+  `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME` at a temp dir when
+  trying it. Leaked `tanken-demo:` ids are stripped on the next normal start.
+- Environment overrides read by the app: `TANKEN_ANTIGRAVITY_HOST`,
+  `TANKEN_ANTIGRAVITY_USER_AGENT`, `TANKEN_ANTIGRAVITY_CLIENT_ID`,
+  `TANKEN_ANTIGRAVITY_CLIENT_SECRET`, `TANKEN_OPENCODE_AUTH_PATH`, and the debug
+  switches `TANKEN_DEMO`, `TANKEN_DEBUG`, `TANKEN_DEBUG_OFFLINE`, and
+  `TANKEN_DEBUG_UPDATE_AVAILABLE`. Per-provider `TANKEN_*_TOKEN` variables exist
+  only in the `fixtures/*/probe.py` scripts.
 - Logs: `~/.local/state/tanken/logs/`. Credentials never appear in logs or error
   `Display` strings; keep it that way.
 
@@ -122,3 +129,6 @@ by hand:
   screenshots, UI prototype.
 - `scripts/` — screenshot utilities.
 - `src/` — the application.
+
+This is a single-context repo. Architecture decision records may be added under
+`docs/adr/`.

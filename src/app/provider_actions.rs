@@ -1,9 +1,9 @@
 use super::{
-    AccountSelectionStatus, AppModel, Config, CosmicConfigEntry, Id, Message, PagerDirection,
-    PanelIconStyle, PopupRoute, ProviderId, ProviderRefreshResult, ResetTimeFormat, Size, Task,
-    UpdateStatus, UsageAmountFormat, app_popup, demo_env, destroy_popup, format_retry_delay,
-    panel_button_size, popup_view, refresh_provider_account_statuses_task, registry, runtime,
-    select_provider, update_retry_delay, update_retry_task,
+    AccountSelectionStatus, AppModel, Config, Id, Message, PagerDirection, PanelIconStyle,
+    PopupRoute, ProviderId, ProviderRefreshResult, ResetTimeFormat, Size, Task, UpdateStatus,
+    UsageAmountFormat, app_popup, demo_env, destroy_popup, format_retry_delay, panel_button_size,
+    popup_view, refresh_provider_account_statuses_task, registry, runtime, select_provider,
+    update_retry_delay, update_retry_task,
 };
 use crate::config::APP_ID;
 use crate::shared_state::{self, ProviderRefreshRequest, RefreshRequestReason};
@@ -284,48 +284,6 @@ impl AppModel {
                 None,
             ),
         )))
-    }
-
-    pub(super) fn write_config(&mut self, f: impl FnOnce(&mut Config)) -> bool {
-        let mut new_config = self.config.clone();
-        f(&mut new_config);
-        if new_config == self.config {
-            return true;
-        }
-        if demo_env::is_active() {
-            self.config = new_config;
-            return true;
-        }
-        let ctx = match crate::config::cosmic_config_context(
-            <Self as cosmic::Application>::APP_ID,
-            Config::VERSION,
-        ) {
-            Ok(ctx) => ctx,
-            Err(error) => {
-                tracing::error!(
-                    pid = self.process_info.pid,
-                    process_id = %self.process_info.id,
-                    owner_status = self.owner_status(),
-                    error = ?error,
-                    "failed to open config for writing"
-                );
-                return false;
-            }
-        };
-        if let Err(error) =
-            crate::config::write_changed_config_entries(&ctx, &self.config, &new_config)
-        {
-            tracing::error!(
-                pid = self.process_info.pid,
-                process_id = %self.process_info.id,
-                owner_status = self.owner_status(),
-                error = ?error,
-                "failed to write config"
-            );
-            return false;
-        }
-        self.config = new_config;
-        true
     }
 
     pub(super) fn set_provider_enabled(

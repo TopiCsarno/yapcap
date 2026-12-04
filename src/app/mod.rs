@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 mod applet;
+mod config_write;
 mod host_auth_watch;
 mod login;
 

@@ -194,10 +194,10 @@ Each provider supports multiple accounts. Select its popup tab and open **Manage
 - **Switch account** — select an account row or use the account card's arrows to change the active account shown in the popup. This does not switch the host tool's account or its Active badge.
 - **Remove account** — deletes only YapCap's copy of the credentials. Provider accounts and host app configs are never touched.
 
-Every enabled provider shows its active account in the COSMIC panel as a
+Every enabled provider shows its selected account in the COSMIC panel as a
 compact cell. To hide a provider from the panel, open **Manage providers** and
 clear its **In panel** checkbox. To show additional accounts of a provider
-beside its active one, open **Settings → Accounts** and enable **Show this
+beside its selected one, open **Settings → Accounts** and enable **Show this
 account in the panel** for each extra account. If no provider is shown, the
 panel shows the YapCap app icon. Disabling a provider clears its extra-account
 marks, and re-enabling it does not restore them.

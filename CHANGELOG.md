@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added COSMIC panel cells for every enabled provider's active account, with an
+- Added COSMIC panel cells for every enabled provider's selected account, with an
   **In panel** checkbox per provider in Manage providers and per-account toggles
   to show additional accounts side-by-side.
 - Added a **Set up** action for disabled providers in Manage providers that

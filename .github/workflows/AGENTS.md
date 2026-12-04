@@ -1,6 +1,9 @@
 # Workflows
 
-- `ci.yml` defines continuous integration checks for pull requests and pushes.
-- `release.yml` builds and publishes release artifacts and package metadata.
+- `ci.yml`: on push to `main`/`dev` and on pull requests, runs `cargo fmt --all -- --check`, `cargo clippy --all-features --all-targets -- -D warnings`, `cargo test --all` on ubuntu-latest after installing system dev packages.
+- `release.yml`: on a version tag, verifies the tag (minus `v`) equals the `tanken` package version in `Cargo.toml`, builds the release binary, then packages a tarball, `.deb` (`cargo-deb`), `.rpm` (`cargo-generate-rpm`), `checksums.txt`, and uploads them to the GitHub release.
 
-Keep workflow toolchains and package names aligned with `Cargo.toml` and the packaging manifests.
+## Keep in sync
+- A version bump in `Cargo.toml` must precede tagging or the release job fails.
+- The system packages installed in CI/release must match what the build needs (libxkbcommon, wayland, fontconfig, expat, freetype); update both workflows together.
+- The tarball copies `resources/`, `README.md`, `LICENSE`; the deb/rpm asset lists live in `Cargo.toml`.

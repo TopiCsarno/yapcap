@@ -1,5 +1,5 @@
 # Development Scripts
 
-- `make_zoom_screenshots.py` crops existing full-screen captures into hero, detail, provider, settings, and theme images. Its default inputs are dated captures under `~/Pictures/Screenshots`; `--source-dir` and `--destination-dir` override the directories.
+- `make_zoom_screenshots.py`: crops full-screen captures into the images in `resources/screenshots/`. Inputs are hard-coded dated `Screenshot_*.png` names with fixed crop geometry/heights, read from `~/Pictures/Screenshots` by default (`--source-dir`, `--destination-dir` override; default destination is `resources/screenshots`). It shells out to ImageMagick `convert`.
 
-These scripts are development utilities and are not part of the released binary.
+When regenerating, update the input file names and crop geometry in the script's tables first. Not shipped in releases.

@@ -1,5 +1,5 @@
 # English Translation
 
-- `tanken.ftl` contains the English Fluent messages used by the UI.
+- `tanken.ftl`: all UI strings (fallback locale and ID source of truth).
 
-Keep message identifiers stable when changing copy; update Rust call sites and other locales together when adding identifiers.
+Keep IDs stable when rewording. Adding, renaming or removing an ID also requires the matching change in `../pl/tanken.ftl` and the `fl!` call sites.

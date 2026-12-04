@@ -1,28 +1,33 @@
 # Rust Source
 
-`main.rs` starts the COSMIC applet. Top-level modules provide application state, configuration, persistence, authentication, refresh orchestration, display formatting, and provider integrations.
+Crate `tanken` (binary `tanken`). `main.rs` declares every top-level module and starts the COSMIC applet (panel mode when a `COSMIC_PANEL_*` env var is present, standalone window otherwise). Repo-wide rules and the architecture overview are in the root AGENTS.md; this file is the module map.
 
-- `account_selection.rs` handles selected-account preferences.
-- `auth.rs` parses shared authentication claims.
-- `config.rs` defines COSMIC settings entries.
-- `currency_format.rs` formats credit and currency values.
-- `debug_env.rs` provides debug-only environment behavior.
-- `demo_env.rs` provides demo data and debug presentation support.
-- `detection.rs` detects locally available provider sources.
-- `error.rs` defines application error types and user-facing error conversion.
-- `i18n.rs` initializes embedded translations.
-- `key_authentication.rs` handles shared API-key account behavior.
-- `legacy_migration.rs` copies YapCap state and COSMIC config into the Tanken locations once at startup.
-- `logging.rs` initializes file logging.
-- `model.rs` defines shared usage and application state types.
-- `provider_enablement.rs` manages provider enablement preferences.
-- `refresh_owner.rs` coordinates refresh ownership between processes.
-- `runtime.rs` loads, refreshes, and persists shared runtime state.
-- `shared_state.rs` defines versioned shared COSMIC runtime/control state.
-- `test_support.rs` contains test-only helpers.
-- `updates.rs` checks GitHub releases.
-- `usage_display.rs` formats usage values and reset windows.
-- `account_storage/` provides secure per-account persistence.
-- `app/` contains the COSMIC application, popup, login flows, and UI tests.
-- `config/` contains configuration watchers.
-- `providers/` contains the provider interface, registry, adapters, and implementations.
+## Startup order (`main.rs`)
+- `legacy_migration::migrate_legacy_data()` runs first, before i18n and logging, because it moves state that logging and runtime would otherwise create fresh. Its result is only logged after `logging::init` succeeds. Keep that order.
+- Then `i18n::init`, then `logging::init`, then `cosmic::applet::run` / `cosmic::app::run`.
+
+## Module map
+- `account_selection.rs`: selects the newly logged-in account in `Config` after login.
+- `auth.rs`: shared auth-token claim parsing (JWT claims).
+- `config.rs` + `config/`: COSMIC config struct, paths, persistence; see `config/AGENTS.md`.
+- `currency_format.rs`: credit/currency value formatting.
+- `debug_env.rs`: debug builds only (`#[cfg(debug_assertions)]`); `TANKEN_DEBUG=no_codex,no_claude,no_cursor` simulates login-required providers.
+- `demo_env.rs` + `demo_env/`: debug-build-only demo mode (`TANKEN_DEMO` truthy; `is_active()` is always false in release). Injects fake accounts/snapshots with `tanken-demo:` IDs into config and state, skips detection, and the app skips config writes and host-auth watching while active. `strip_leaked_state` removes demo IDs that leaked into a real config. `demo_env/command_code.rs` holds the Command Code demo account; add a per-provider demo file there when a provider needs demo data. Used for screenshots.
+- `detection.rs`: detects locally available provider credential sources.
+- `error.rs`: error types and user-facing error conversion.
+- `i18n.rs`: embeds `i18n/` and provides the `fl!` macro.
+- `key_authentication.rs`: shared API-key account behaviour.
+- `legacy_migration.rs` + `legacy_migration/tests.rs`: one-time copy of the old YapCap state dir (`yapcap`->`tanken`) and COSMIC config (`io.github.TopiCsarno.YapCap`->current app ID), rewriting absolute state paths inside the staged config. Skips `logs`, lock files; no-op under Flatpak (`FLATPAK_ID`); guarded by a file lock and a staging directory so it runs once.
+- `logging.rs`: file logging setup.
+- `model.rs`: shared types (`ProviderId`, `AppState`, `UsageSnapshot`, runtime states).
+- `provider_enablement.rs`: resolves whether a provider is enabled (Auto/Enabled/Disabled).
+- `refresh_owner.rs`: cross-process lock and ownership so only one process refreshes; also file-lock helpers.
+- `runtime.rs`: loads, refreshes and persists runtime state; has debug offline switches.
+- `shared_state.rs`: versioned shared runtime/control state exchanged between processes via COSMIC config.
+- `test_support.rs`: `#[cfg(test)]` only; `test_env()` isolates XDG dirs (see root AGENTS.md).
+- `updates.rs`: GitHub release check.
+- `usage_display.rs`: usage-value and reset-window formatting.
+- `account_storage/`, `app/`, `config/`, `providers/`: each has its own AGENTS.md.
+
+## Tests
+- Unit tests live beside code; focused runs: `cargo test legacy_migration`, `cargo test demo_env`, `cargo test usage_display`.

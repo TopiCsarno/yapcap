@@ -57,19 +57,21 @@ KNOWN_CLIENTS: dict[str, str] = {
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 
-# Code Assist host. Production is cloudcode-pa.googleapis.com; Antigravity "daily"
-# builds talk to daily-cloudcode-pa.googleapis.com. Override with
+# Code Assist host. YapCap defaults to daily-cloudcode-pa.googleapis.com (production
+# is cloudcode-pa.googleapis.com). Override with
 # ANTIGRAVITY_CODE_ASSIST_HOST (host only, no scheme).
 CODE_ASSIST_HOST = (
     os.environ.get("ANTIGRAVITY_CODE_ASSIST_HOST", "").strip()
-    or "cloudcode-pa.googleapis.com"
+    or "daily-cloudcode-pa.googleapis.com"
 )
 _BASE = f"https://{CODE_ASSIST_HOST}/v1internal"
 LOAD_CODE_ASSIST_URL = f"{_BASE}:loadCodeAssist"
 FETCH_MODELS_URL = f"{_BASE}:fetchAvailableModels"
 QUOTA_URL = f"{_BASE}:retrieveUserQuotaSummary"
 
-USER_AGENT = "antigravity"
+USER_AGENT = (
+    os.environ.get("ANTIGRAVITY_USER_AGENT", "").strip() or "antigravity/cli/1.5.18"
+)
 
 IDE_METADATA = {
     "ideType": "ANTIGRAVITY",

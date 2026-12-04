@@ -258,6 +258,15 @@ The Flatpak build updates automatically through the COSMIC Store.
 
 YapCap stores provider credentials under YapCap-owned account storage and calls provider APIs directly over HTTPS. Claude OAuth refresh uses Anthropic’s token endpoint. Codex login uses YapCap's own browser OAuth flow and loopback callback; it does not launch the Codex CLI. Release checks contact GitHub's API. Logs should never contain credentials, bearer tokens, or cookie values — if you find one leaking, please file a bug.
 
+## Antigravity endpoint overrides
+
+YapCap calls Antigravity's Code Assist API at `daily-cloudcode-pa.googleapis.com` with the user agent `antigravity/cli/1.5.18`, which is what makes every model quota group available. If Google changes either, set these environment variables for the YapCap process:
+
+| Variable | Purpose |
+| --- | --- |
+| `YAPCAP_ANTIGRAVITY_HOST` | Code Assist host name only, without scheme (for example `cloudcode-pa.googleapis.com`) |
+| `YAPCAP_ANTIGRAVITY_USER_AGENT` | `User-Agent` header value; invalid values are ignored with a warning |
+
 ## File locations
 
 **Native** (typical XDG defaults):

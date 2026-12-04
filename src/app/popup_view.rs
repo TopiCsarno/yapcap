@@ -179,7 +179,7 @@ fn popup_body_view<'a>(
         ),
         PopupRoute::CodexReset => codex_reset_view(codex_reset),
         PopupRoute::Settings => general_settings_view(config),
-        PopupRoute::ManageProviders => manage_providers_view(state, config.provider_icon_style),
+        PopupRoute::ManageProviders => manage_providers_view(state, config),
         PopupRoute::ManageAccounts(id) => {
             provider_settings_view(state, config, detection, logins, *id)
         }

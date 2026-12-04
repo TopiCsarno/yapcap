@@ -55,30 +55,43 @@ fn panel_cells_skip_unknown_flagged_accounts() {
 }
 
 #[test]
-fn panel_cells_require_flags_even_when_accounts_are_selected() {
+fn panel_cells_show_active_account_first_and_skip_hidden_providers() {
     let mut state = AppState::empty();
-    state.upsert_account(ProviderAccountRuntimeState::empty(
-        ProviderId::Codex,
-        "codex-1",
-        "Codex",
-    ));
-
+    for id in ["codex-1", "codex-2"] {
+        state.upsert_account(ProviderAccountRuntimeState::empty(
+            ProviderId::Codex,
+            id,
+            id,
+        ));
+    }
     state
         .provider_mut(ProviderId::Codex)
         .unwrap()
-        .selected_account_ids = vec!["codex-1".to_string()];
+        .selected_account_ids = vec!["codex-2".to_string()];
     let mut config = Config::default();
-    assert!(panel_cells(&state, &config).is_empty());
+    let ids = |config: &Config| {
+        panel_cells(&state, config)
+            .iter()
+            .map(|cell| cell.account.account_id.clone())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(ids(&config), ["codex-2"]);
+    assert_eq!(
+        panel_cells(&state, &config)[0].layout,
+        AppletBarLayout::two_bar(0.0, 0.0)
+    );
+
+    config.panel_codex_account_ids = vec!["codex-1".to_string()];
+    assert_eq!(ids(&config), ["codex-2", "codex-1"]);
+
+    config.panel_hidden_providers.insert(ProviderId::Codex);
+    assert!(ids(&config).is_empty());
     let core = cosmic::Core::default();
     assert_eq!(
         panel_button_size(&core, &state, &config),
         applet_fallback_button_size(&core)
     );
-
-    config.panel_codex_account_ids = vec!["codex-1".to_string()];
-    let cells = panel_cells(&state, &config);
-    assert_eq!(cells.len(), 1);
-    assert_eq!(cells[0].layout, AppletBarLayout::two_bar(0.0, 0.0));
 }
 
 #[test]
@@ -163,7 +176,7 @@ fn panel_button_size_grows_with_flagged_accounts() {
 }
 
 #[test]
-fn panel_suggested_bounds_track_flagged_cells_and_empty_fallback() {
+fn panel_suggested_bounds_track_panel_cells_and_empty_fallback() {
     let mut app = test_app(None);
     app.state = state_with_account_percents(&[30.0, 60.0]);
     app.config.panel_codex_account_ids = vec!["codex-0".to_string(), "codex-1".to_string()];
@@ -175,6 +188,7 @@ fn panel_suggested_bounds_track_flagged_cells_and_empty_fallback() {
     );
 
     app.config.panel_codex_account_ids.clear();
+    app.config.panel_hidden_providers.insert(ProviderId::Codex);
     app.sync_panel_suggested_bounds();
     let (width, height) = applet_fallback_button_size(&app.core);
     assert_eq!(
@@ -430,4 +444,43 @@ fn panel_button_size_uses_worst_case_value_text_for_every_cell() {
         assert!(width > previous_width);
         previous_width = width;
     }
+}
+
+#[test]
+fn hiding_a_provider_persists_and_resizes_the_panel() {
+    let _env = crate::test_support::test_env();
+    let mut app = test_app(None);
+    app.state = state_with_account_percents(&[30.0]);
+    persist_config(&mut app);
+    let shown = panel_button_size(&app.core, &app.state, &app.config);
+
+    let _ = app.handle_message(Message::SetProviderShownInPanel(ProviderId::Codex, false));
+
+    assert!(!app.config.provider_shown_in_panel(ProviderId::Codex));
+    assert_eq!(
+        app.core.applet.suggested_bounds,
+        Some(cosmic::iced::Size::from(applet_fallback_button_size(
+            &app.core
+        )))
+    );
+
+    let _ = app.handle_message(Message::SetProviderShownInPanel(ProviderId::Codex, true));
+
+    assert!(app.config.provider_shown_in_panel(ProviderId::Codex));
+    assert_eq!(
+        app.core.applet.suggested_bounds,
+        Some(cosmic::iced::Size::from(shown))
+    );
+}
+
+#[test]
+fn set_up_provider_enables_it_and_opens_its_accounts() {
+    let _env = crate::test_support::test_env();
+    let mut app = test_app(None);
+    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Zai, false));
+
+    let _ = app.handle_message(Message::SetUpProvider(ProviderId::Zai));
+
+    assert!(app.state.provider(ProviderId::Zai).unwrap().enabled);
+    assert_eq!(app.popup_route, PopupRoute::ManageAccounts(ProviderId::Zai));
 }

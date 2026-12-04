@@ -15,7 +15,7 @@ pub(crate) fn general_settings_view<'a>(config: &'a Config) -> Element<'a, Messa
 
 pub(super) fn manage_providers_view(
     state: &AppState,
-    icon_style: ProviderIconStyle,
+    config: &Config,
 ) -> Element<'static, Message> {
     let providers = ProviderId::ALL;
     let mut rows = cosmic::iced::widget::column![].width(Length::Fill);
@@ -23,7 +23,12 @@ pub(super) fn manage_providers_view(
         let enabled = state
             .provider(provider_id)
             .is_some_and(|provider| provider.enabled);
-        rows = rows.push(manage_provider_row(provider_id, icon_style, enabled));
+        rows = rows.push(manage_provider_row(
+            provider_id,
+            config.provider_icon_style,
+            enabled,
+            config.provider_shown_in_panel(provider_id),
+        ));
         if index + 1 < providers.len() {
             rows = rows.push(manage_provider_divider());
         }
@@ -44,12 +49,14 @@ fn manage_provider_row(
     provider: ProviderId,
     icon_style: ProviderIconStyle,
     enabled: bool,
+    shown_in_panel: bool,
 ) -> Element<'static, Message> {
     container(
         cosmic::iced::widget::row![
             widget::icon::icon(provider_icon_handle(provider, icon_style)).size(20),
             cosmic::widget::text(provider.label()).size(16),
             cosmic::iced::widget::Space::new().width(Length::Fill),
+            manage_provider_panel_control(provider, enabled, shown_in_panel),
             cosmic::widget::toggler(enabled)
                 .on_toggle(move |enabled| Message::SetProviderEnabled(provider, enabled)),
         ]
@@ -59,6 +66,29 @@ fn manage_provider_row(
     )
     .padding([12, 12])
     .width(Length::Fill)
+    .into()
+}
+
+fn manage_provider_panel_control(
+    provider: ProviderId,
+    enabled: bool,
+    shown_in_panel: bool,
+) -> Element<'static, Message> {
+    if !enabled {
+        return widget::tooltip::tooltip(
+            widget::button::text(fl!("provider-set-up")).on_press(Message::SetUpProvider(provider)),
+            widget::text(fl!("provider-set-up-tooltip")).size(12),
+            widget::tooltip::Position::Top,
+        )
+        .into();
+    }
+    widget::tooltip::tooltip(
+        widget::checkbox(shown_in_panel)
+            .label(fl!("provider-in-panel"))
+            .on_toggle(move |shown| Message::SetProviderShownInPanel(provider, shown)),
+        widget::text(fl!("provider-in-panel-tooltip")).size(12),
+        widget::tooltip::Position::Top,
+    )
     .into()
 }
 

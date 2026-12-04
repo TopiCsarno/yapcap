@@ -7,6 +7,26 @@ use std::collections::HashSet;
 
 impl Config {
     #[must_use]
+    pub fn provider_shown_in_panel(&self, provider: ProviderId) -> bool {
+        !self.panel_hidden_providers.contains(&provider)
+    }
+
+    #[must_use]
+    pub fn account_shown_in_panel(
+        &self,
+        provider: ProviderId,
+        account_id: &str,
+        active_id: Option<&str>,
+    ) -> bool {
+        self.provider_shown_in_panel(provider)
+            && (active_id == Some(account_id)
+                || self
+                    .panel_account_ids(provider)
+                    .iter()
+                    .any(|id| id == account_id))
+    }
+
+    #[must_use]
     pub fn panel_account_ids(&self, provider: ProviderId) -> &[String] {
         match provider {
             ProviderId::Codex => &self.panel_codex_account_ids,

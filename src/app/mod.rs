@@ -220,6 +220,8 @@ pub enum Message {
     SelectProvider(ProviderId),
     NavigateTo(PopupRoute),
     SetProviderEnabled(ProviderId, bool),
+    SetProviderShownInPanel(ProviderId, bool),
+    SetUpProvider(ProviderId),
     ToggleAccountSelection(ProviderId, String),
     ToggleAccountPanelFlag(ProviderId, String),
     PageProviderAccount(PagerDirection),
@@ -628,6 +630,12 @@ impl AppModel {
             }
             Message::ToggleAccountPanelFlag(provider, account_id) => {
                 return Some(self.handle_toggle_account_panel_flag(provider, &account_id));
+            }
+            Message::SetProviderShownInPanel(provider, shown) => {
+                return Some(self.set_provider_shown_in_panel(provider, shown));
+            }
+            Message::SetUpProvider(provider) => {
+                return Some(self.set_up_provider(provider));
             }
             Message::DeleteAccount(provider, account_id) => {
                 return Some(self.delete_account(provider, &account_id));

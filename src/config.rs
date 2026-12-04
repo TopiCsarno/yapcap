@@ -7,7 +7,7 @@ use cosmic::cosmic_config::{
 };
 use dirs::{cache_dir, state_dir};
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 #[cfg(test)]
@@ -34,6 +34,8 @@ pub struct Config {
     pub panel_font_size: u16,
     #[serde(default)]
     pub provider_icon_style: ProviderIconStyle,
+    #[serde(default)]
+    pub panel_hidden_providers: BTreeSet<ProviderId>,
     #[serde(default = "default_selected_provider")]
     pub selected_provider: ProviderId,
     #[serde(default = "default_provider_visibility_mode")]
@@ -158,6 +160,7 @@ impl Default for Config {
             panel_value_display: PanelValueDisplay::default(),
             panel_font_size: default_panel_font_size(),
             provider_icon_style: ProviderIconStyle::default(),
+            panel_hidden_providers: BTreeSet::new(),
             selected_provider: ProviderId::Codex,
             provider_visibility_mode: ProviderVisibilityMode::UserManaged,
             codex_enablement: ProviderEnablement::Auto,
@@ -734,6 +737,7 @@ pub fn write_changed_config_entries(
         panel_value_display,
         panel_font_size,
         provider_icon_style,
+        panel_hidden_providers,
         selected_provider,
         provider_visibility_mode,
         codex_enablement,
@@ -811,6 +815,7 @@ pub fn write_changed_config_entries(
     set_changed!(panel_value_display);
     set_changed!(panel_font_size);
     set_changed!(provider_icon_style);
+    set_changed!(panel_hidden_providers);
     set_changed!(selected_provider);
     set_changed!(provider_visibility_mode);
     set_changed!(codex_enablement);

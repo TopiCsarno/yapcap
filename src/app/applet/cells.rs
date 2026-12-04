@@ -21,11 +21,7 @@ pub(in crate::app) fn panel_cells<'a>(state: &'a AppState, config: &Config) -> V
         let Some(runtime) = state.provider(provider).filter(|runtime| runtime.enabled) else {
             continue;
         };
-        let flagged = config.panel_account_ids(provider);
-        for account in state.accounts_for(provider) {
-            if !flagged.contains(&account.account_id) {
-                continue;
-            }
+        for account in panel_accounts(state, config, provider) {
             let snapshot = account
                 .snapshot
                 .as_ref()
@@ -50,6 +46,23 @@ pub(in crate::app) fn panel_cells<'a>(state: &'a AppState, config: &Config) -> V
         }
     }
     cells
+}
+
+fn panel_accounts<'a>(
+    state: &'a AppState,
+    config: &Config,
+    provider: ProviderId,
+) -> Vec<&'a ProviderAccountRuntimeState> {
+    let active_id = state
+        .active_account(provider)
+        .map(|account| account.account_id.as_str());
+    let mut accounts: Vec<_> = state
+        .accounts_for(provider)
+        .into_iter()
+        .filter(|account| config.account_shown_in_panel(provider, &account.account_id, active_id))
+        .collect();
+    accounts.sort_by_key(|account| Some(account.account_id.as_str()) != active_id);
+    accounts
 }
 
 pub(in crate::app) fn panel_indicator<'a>(

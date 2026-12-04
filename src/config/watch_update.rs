@@ -30,6 +30,10 @@ impl Config {
             "panel_value_display" => self.panel_value_display = update.panel_value_display,
             "panel_font_size" => self.panel_font_size = update.panel_font_size,
             "provider_icon_style" => self.provider_icon_style = update.provider_icon_style,
+            "panel_hidden_providers" => {
+                self.panel_hidden_providers
+                    .clone_from(&update.panel_hidden_providers);
+            }
             "selected_provider" => self.selected_provider = update.selected_provider,
             "provider_visibility_mode" => {
                 self.provider_visibility_mode = update.provider_visibility_mode;

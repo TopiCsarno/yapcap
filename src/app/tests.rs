@@ -732,7 +732,8 @@ fn panel_flag_message_changes_only_flags_and_resyncs_bounds() {
     assert_eq!(app.state, original_state);
     assert_eq!(task.units(), 0);
     assert_eq!(app.shared_control, requested);
-    let (width, height) = applet_fallback_button_size(&app.core);
+    let (width, height) = panel_button_size(&app.core, &app.state, &app.config);
+    assert_ne!((width, height), applet_fallback_button_size(&app.core));
     assert_eq!(
         app.core.applet.suggested_bounds,
         Some(cosmic::iced::Size::new(width, height))

@@ -194,14 +194,17 @@ Each provider supports multiple accounts. Select its popup tab and open **Manage
 - **Switch account** — select an account row or use the account card's arrows to change the active account shown in the popup. This does not switch the host tool's account or its Active badge.
 - **Remove account** — deletes only YapCap's copy of the credentials. Provider accounts and host app configs are never touched.
 
-To show accounts in the COSMIC panel, open **Settings → Accounts** and enable
-**Show this account in the panel** for each account you want to display. Each
-marked account appears as a compact cell beside the others. Panel visibility
-is separate from the active account radio selection: the radio selection
-controls the active account and popup, while the per-account toggle controls
-which accounts appear in the panel. If no accounts are marked for panel
-display, the panel shows the YapCap app icon. Disabling a provider clears its
-panel marks, and re-enabling it does not restore them.
+Every enabled provider shows its active account in the COSMIC panel as a
+compact cell. To hide a provider from the panel, open **Manage providers** and
+clear its **In panel** checkbox. To show additional accounts of a provider
+beside its active one, open **Settings → Accounts** and enable **Show this
+account in the panel** for each extra account. If no provider is shown, the
+panel shows the YapCap app icon. Disabling a provider clears its extra-account
+marks, and re-enabling it does not restore them.
+
+Providers that are not detected on this machine, such as Z.AI without an
+OpenCode key, stay disabled until you set them up: **Manage providers → Set
+up** enables the provider and opens its account settings to add a key.
 
 Codex, Claude, Cursor, Antigravity, and Gemini keep at most one account per provider identity. Copilot keeps at most one account per GitHub numeric user id and displays the current GitHub username. Minimax, Z.AI, Kimi, and OpenCode Go use unique user-provided labels and reject duplicate API keys.
 

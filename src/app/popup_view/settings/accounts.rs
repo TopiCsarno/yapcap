@@ -11,7 +11,8 @@ use self::login_controls::{
     openrouter_login_controls, synthetic_login_controls, zai_login_controls,
 };
 use self::rows::{
-    AccountRowPosition, account_action_container, account_selector_list, account_settings_row,
+    AccountPanelToggle, AccountRowPosition, account_action_container, account_selector_list,
+    account_settings_row,
 };
 use super::super::{
     Alignment, AppState, Config, DetectionSnapshot, Element, Length, Message, ProviderId,
@@ -159,6 +160,7 @@ pub(super) fn provider_settings_view<'a>(
         provider_id,
         account_facts: &account_facts,
         panel_ids: config.panel_account_ids(provider_id),
+        provider_in_panel: config.provider_shown_in_panel(provider_id),
         enabled,
         login_active,
         login_controls,
@@ -181,6 +183,7 @@ struct AccountSettingsContext<'a, 'd> {
     provider_id: ProviderId,
     account_facts: &'d [ProviderAccountFacts],
     panel_ids: &'a [String],
+    provider_in_panel: bool,
     enabled: bool,
     login_active: bool,
     login_controls: Element<'a, Message>,
@@ -196,6 +199,7 @@ fn account_settings_section<'a, 'd>(
         provider_id,
         account_facts,
         panel_ids,
+        provider_in_panel,
         enabled,
         login_active,
         login_controls,
@@ -238,7 +242,12 @@ fn account_settings_section<'a, 'd>(
                 provider_id,
                 account,
                 &selected_ids,
-                panel_ids.contains(&account.account_id),
+                AccountPanelToggle::resolve(
+                    &account.account_id,
+                    panel_ids,
+                    selected_ids.first().copied(),
+                    provider_in_panel,
+                ),
                 active_id,
                 enabled,
                 AccountRowPosition {

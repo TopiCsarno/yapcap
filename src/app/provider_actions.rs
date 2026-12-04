@@ -477,6 +477,34 @@ impl AppModel {
         Task::none()
     }
 
+    pub(super) fn set_provider_shown_in_panel(
+        &mut self,
+        provider: ProviderId,
+        shown: bool,
+    ) -> Task<Message> {
+        self.write_config(|new_config| {
+            if shown {
+                new_config.panel_hidden_providers.remove(&provider);
+            } else {
+                new_config.panel_hidden_providers.insert(provider);
+            }
+        });
+        tracing::info!(
+            process_id = %self.process_info.id,
+            provider = provider.label(),
+            shown,
+            "provider panel visibility changed"
+        );
+        self.sync_panel_suggested_bounds();
+        Task::none()
+    }
+
+    pub(super) fn set_up_provider(&mut self, provider: ProviderId) -> Task<Message> {
+        let task = self.set_provider_enabled(provider, true);
+        self.navigate_to(PopupRoute::ManageAccounts(provider));
+        task
+    }
+
     pub(super) fn set_provider_icon_style(&mut self, style: ProviderIconStyle) -> Task<Message> {
         let previous = self.config.provider_icon_style;
         self.write_config(|new_config| {

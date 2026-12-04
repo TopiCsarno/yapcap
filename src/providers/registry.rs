@@ -120,13 +120,16 @@ pub fn sync_panel_ids_with_discoveries(config: &mut Config, provider: ProviderId
 }
 
 pub fn panel_account_count(provider: ProviderId, config: &Config) -> usize {
-    let flagged = config.panel_account_ids(provider);
-    if flagged.is_empty() {
+    if !config.provider_shown_in_panel(provider) {
         return 0;
     }
+    let active_id = config
+        .selected_account_ids(provider)
+        .first()
+        .map(String::as_str);
     discover_accounts(provider, config)
         .iter()
-        .filter(|account| flagged.contains(&account.account_id))
+        .filter(|account| config.account_shown_in_panel(provider, &account.account_id, active_id))
         .count()
 }
 

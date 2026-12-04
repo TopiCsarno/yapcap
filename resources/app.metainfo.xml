@@ -4,10 +4,9 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MPL-2.0</project_license>
   <project_group>COSMIC</project_group>
-  <developer id="io.github.topicsarno">
-    <name>Tamás Csarnó</name>
+  <developer id="io.github.ashex">
+    <name>Evelyn</name>
   </developer>
-  <developer_name>Tamás Csarnó</developer_name>
   <name>Tanken</name>
   <summary>COSMIC panel applet for AI coding usage tracking</summary>
   <summary xml:lang="pl">Aplet dla panelu COSMIC do śledzenia zużycia AI do kodowania</summary>

@@ -8,7 +8,7 @@ repository = "https://github.com/Ashex/tanken"
 
 [package.metadata.deb]
 name = "tanken"
-maintainer = "Topi Csarno <TopiCsarno@users.noreply.github.com>"
+maintainer = "Evelyn <noemail@kandake.africa>"
 depends = "$auto, libxkbcommon0, libwayland-client0, libfontconfig1"
 section = "utils"
 priority = "optional"

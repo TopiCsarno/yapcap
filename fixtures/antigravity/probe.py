@@ -20,9 +20,9 @@ Credentials (later wins per field: file, then environment):
     (same shape as gemini-cli's oauth_creds.json, but for the Antigravity client)
     Fields used: access_token, refresh_token, expiry_date (Unix ms), id_token.
   Environment (optional overrides):
-    ANTIGRAVITY_REFRESH_TOKEN or YAPCAP_ANTIGRAVITY_REFRESH_TOKEN
-    ANTIGRAVITY_ACCESS_TOKEN  or YAPCAP_ANTIGRAVITY_ACCESS_TOKEN
-    ANTIGRAVITY_PROJECT_ID    or YAPCAP_ANTIGRAVITY_PROJECT_ID  (skips loadCodeAssist discovery)
+    ANTIGRAVITY_REFRESH_TOKEN or TANKEN_ANTIGRAVITY_REFRESH_TOKEN
+    ANTIGRAVITY_ACCESS_TOKEN  or TANKEN_ANTIGRAVITY_ACCESS_TOKEN
+    ANTIGRAVITY_PROJECT_ID    or TANKEN_ANTIGRAVITY_PROJECT_ID  (skips loadCodeAssist discovery)
     ANTIGRAVITY_CLIENT_ID / ANTIGRAVITY_CLIENT_SECRET (override the OAuth client pair)
 
 The OAuth client id/secret pairs below are the public values embedded in the
@@ -57,19 +57,21 @@ KNOWN_CLIENTS: dict[str, str] = {
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 
-# Code Assist host. Production is cloudcode-pa.googleapis.com; Antigravity "daily"
-# builds talk to daily-cloudcode-pa.googleapis.com. Override with
+# Code Assist host. Tanken defaults to daily-cloudcode-pa.googleapis.com (production
+# is cloudcode-pa.googleapis.com). Override with
 # ANTIGRAVITY_CODE_ASSIST_HOST (host only, no scheme).
 CODE_ASSIST_HOST = (
     os.environ.get("ANTIGRAVITY_CODE_ASSIST_HOST", "").strip()
-    or "cloudcode-pa.googleapis.com"
+    or "daily-cloudcode-pa.googleapis.com"
 )
 _BASE = f"https://{CODE_ASSIST_HOST}/v1internal"
 LOAD_CODE_ASSIST_URL = f"{_BASE}:loadCodeAssist"
 FETCH_MODELS_URL = f"{_BASE}:fetchAvailableModels"
 QUOTA_URL = f"{_BASE}:retrieveUserQuotaSummary"
 
-USER_AGENT = "antigravity"
+USER_AGENT = (
+    os.environ.get("ANTIGRAVITY_USER_AGENT", "").strip() or "antigravity/cli/1.5.18"
+)
 
 IDE_METADATA = {
     "ideType": "ANTIGRAVITY",
@@ -350,9 +352,9 @@ def main() -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
 
-    refresh = _env("ANTIGRAVITY_REFRESH_TOKEN", "YAPCAP_ANTIGRAVITY_REFRESH_TOKEN") or refresh
-    access = _env("ANTIGRAVITY_ACCESS_TOKEN", "YAPCAP_ANTIGRAVITY_ACCESS_TOKEN") or access
-    project_override = args.project_id or _env("ANTIGRAVITY_PROJECT_ID", "YAPCAP_ANTIGRAVITY_PROJECT_ID")
+    refresh = _env("ANTIGRAVITY_REFRESH_TOKEN", "TANKEN_ANTIGRAVITY_REFRESH_TOKEN") or refresh
+    access = _env("ANTIGRAVITY_ACCESS_TOKEN", "TANKEN_ANTIGRAVITY_ACCESS_TOKEN") or access
+    project_override = args.project_id or _env("ANTIGRAVITY_PROJECT_ID", "TANKEN_ANTIGRAVITY_PROJECT_ID")
 
     env_client_id = _env("ANTIGRAVITY_CLIENT_ID")
     env_client_secret = _env("ANTIGRAVITY_CLIENT_SECRET")
@@ -373,7 +375,7 @@ def main() -> int:
             if not refresh:
                 print(
                     "error: no refresh_token (log into Antigravity or set "
-                    "ANTIGRAVITY_REFRESH_TOKEN / YAPCAP_ANTIGRAVITY_REFRESH_TOKEN)",
+                    "ANTIGRAVITY_REFRESH_TOKEN / TANKEN_ANTIGRAVITY_REFRESH_TOKEN)",
                     file=sys.stderr,
                 )
                 return 1

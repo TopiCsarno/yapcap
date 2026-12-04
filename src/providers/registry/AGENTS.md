@@ -1,6 +1,14 @@
-# Provider Registry
+# Provider Registry Tests
 
-- `tests.rs` tests provider registration, capabilities, and shared account actions.
-- `account_facts_tests.rs` tests provider account-settings facts and contracts.
+`../registry.rs` is the runtime/UI entry point; it only dispatches to `adapters::adapter(provider)` and implements provider-agnostic account-id helpers (`toggle_account_selection`, `sync_selected_ids_with_discoveries`, `sync_panel_ids_with_discoveries`, `panel_account_count`). Selection is always single-id; panel flags are a list.
 
-The parent `registry.rs` is the runtime/UI entry point for provider operations.
+## Files
+- `tests.rs` (large, ~1000 lines): registration for every `ProviderId::ALL`, capabilities, add/selection behaviour, discovery, delete, reconcile, and fetch dispatch.
+- `account_facts_tests.rs`: `prepare_account_facts` output (labels, actions, status badges, re-auth tooltip, accounts without descriptors).
+
+## Notes
+- Tests touching config or storage use `crate::test_support::test_env()`.
+- Split `tests.rs` by behaviour area when adding a sizeable group rather than growing it.
+
+## Tests
+`cargo test providers::registry`.

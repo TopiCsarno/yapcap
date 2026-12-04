@@ -324,7 +324,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("yapcap-{name}-{nanos}"))
+        std::env::temp_dir().join(format!("tanken-{name}-{nanos}"))
     }
 
     fn create_test_db(entries: &[(&str, &str)]) -> NamedTempFile {

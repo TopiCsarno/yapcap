@@ -1,14 +1,16 @@
 use super::super::provider_assets::app_icon_handle;
+use super::group_card::usage_group_card;
 use super::{
-    Message, PROVIDER_CARD_SPACING, PROVIDER_GROUP_PADDING, PROVIDER_GROUP_SPACING, PopupRoute,
-    account_action_button, account_label_text, apply_alpha, badge_destructive, badge_neutral,
-    badge_success, badge_warning, badge_with_tooltip, card, clamp_account_page,
-    component_card_background, component_container_style, component_divider_color,
-    component_hover_color, component_on_color, detected_without_accounts, info_block,
-    pager_account_label, plan_badge, provider_icon_handle, provider_icon_variant, provider_summary,
+    Message, PROVIDER_CARD_SPACING, PopupRoute, account_action_button, account_label_text,
+    apply_alpha, badge_destructive, badge_neutral, badge_success, badge_warning,
+    badge_with_tooltip, card, card_meter_surface, clamp_account_page, component_card_background,
+    component_container_style, component_divider_color, component_hover_color, component_on_color,
+    detected_without_accounts, info_block, pager_account_label, plan_badge, provider_icon_handle,
+    provider_summary,
 };
 use crate::app::PagerDirection;
-use crate::config::{Config, UsageAmountFormat};
+use crate::app::meter::{UsageLevel, meter_class, theme_meter_colors};
+use crate::config::{Config, ProviderIconStyle, UsageAmountFormat};
 use crate::currency_format;
 use crate::fl;
 use crate::model::{
@@ -30,11 +32,15 @@ pub(super) fn selected_provider_view<'a>(
     account_page: usize,
 ) -> Element<'a, Message> {
     let Some(provider) = provider else {
-        return empty_state_view();
+        return empty_state_view(config.provider_icon_style);
     };
     let accounts = state.accounts_for(provider.provider);
     let detected_without_accounts = detected_without_accounts(state, detection, provider.provider);
-    let summary = provider_summary(provider, detected_without_accounts);
+    let summary = provider_summary(
+        provider,
+        config.provider_icon_style,
+        detected_without_accounts,
+    );
 
     if accounts.is_empty() {
         column![
@@ -195,6 +201,34 @@ fn account_body_items<'a>(
     } else {
         items.extend(provider_status_info(provider, state, account, detection));
     }
+    if provider.provider == ProviderId::Codex
+        && let Some((count, expiry)) = account.and_then(|account| {
+            crate::providers::codex::reset_credits::latest_availability(&account.account_id)
+        })
+    {
+        let count = i64::try_from(count).unwrap_or(i64::MAX);
+        let description = if count == 0 {
+            fl!("codex-reset-none")
+        } else if let Some(expiry) = expiry {
+            let date = expiry.format("%Y-%m-%d %H:%M UTC").to_string();
+            fl!("codex-reset-popup-expiry", date = date.as_str())
+        } else {
+            fl!("codex-reset-popup-action")
+        };
+        let action = (count > 0).then(|| {
+            widget::button::suggested(fl!("codex-reset-use-action"))
+                .on_press(Message::PrepareCodexReset(
+                    account.unwrap().account_id.clone(),
+                ))
+                .into()
+        });
+        items.push(info_block(
+            fl!("codex-reset-popup-title", count = count),
+            description,
+            None,
+            action,
+        ));
+    }
     items
 }
 
@@ -311,7 +345,7 @@ fn usage_card<'a>(items: Vec<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-fn component_card_style(theme: &cosmic::Theme) -> widget::container::Style {
+pub(super) fn component_card_style(theme: &cosmic::Theme) -> widget::container::Style {
     let cosmic = theme.cosmic();
     let mut style = component_container_style(theme);
     style.background = Some(component_card_background(theme));
@@ -324,19 +358,11 @@ fn component_card_style(theme: &cosmic::Theme) -> widget::container::Style {
     style
 }
 
-pub(super) fn empty_state_view<'a>() -> Element<'a, Message> {
+pub(super) fn empty_state_view<'a>(icon_style: ProviderIconStyle) -> Element<'a, Message> {
     let logos = row![
-        widget::icon::icon(provider_icon_handle(
-            ProviderId::Claude,
-            provider_icon_variant()
-        ))
-        .size(22),
+        widget::icon::icon(provider_icon_handle(ProviderId::Claude, icon_style)).size(22),
         widget::icon::icon(app_icon_handle()).size(48),
-        widget::icon::icon(provider_icon_handle(
-            ProviderId::Codex,
-            provider_icon_variant()
-        ))
-        .size(22),
+        widget::icon::icon(provider_icon_handle(ProviderId::Codex, icon_style)).size(22),
     ]
     .spacing(12)
     .align_y(Alignment::Center);
@@ -485,6 +511,8 @@ fn window_sections<'a>(
             None,
         ));
     }
+    let pinnable_groups = snapshot.pinnable_groups();
+    let pinned_group = config.pinned_quota_group(snapshot.provider);
     let mut windows = snapshot.windows.iter().peekable();
     while let Some(window) = windows.next() {
         let Some(group) = window.group.as_deref() else {
@@ -499,7 +527,13 @@ fn window_sections<'a>(
         while let Some(next) = windows.next_if(|next| next.group.as_deref() == Some(group)) {
             sections.push(usage_section_content(next, snapshot.provider, config));
         }
-        items.push(usage_group_card(group, sections));
+        items.push(usage_group_card(
+            snapshot.provider,
+            group,
+            pinnable_groups.contains(&group),
+            pinned_group == Some(group),
+            sections,
+        ));
     }
     items
 }
@@ -510,48 +544,33 @@ fn zai_coding_plan_absent(provider: ProviderId, windows: &[UsageWindow]) -> bool
         && windows.iter().all(|window| window.label == "MCP")
 }
 
-fn usage_group_card(
-    group: &str,
-    sections: Vec<Element<'static, Message>>,
-) -> Element<'static, Message> {
-    let mut content = column![widget::text(group.to_string()).size(18)]
-        .spacing(PROVIDER_GROUP_SPACING)
-        .width(Length::Fill);
-    for section in sections {
-        content = content.push(section);
-    }
-    container(content)
-        .width(Length::Fill)
-        .padding(PROVIDER_GROUP_PADDING / 2.0)
-        .style(group_card_style)
-        .into()
-}
-
-fn group_card_style(theme: &cosmic::Theme) -> widget::container::Style {
-    let cosmic = theme.cosmic();
-    let mut style = component_card_style(theme);
-    style.border.width = 1.0;
-    style.border.color = cosmic
-        .background(theme.transparent)
-        .component
-        .divider
-        .into();
-    style
-}
-
 fn usage_section_content(
     window: &UsageWindow,
     provider: ProviderId,
     config: &Config,
 ) -> Element<'static, Message> {
     let now = chrono::Utc::now();
+    let tick = (provider == ProviderId::Synthetic)
+        .then(|| crate::providers::synthetic::regeneration_tick_for(window.window_seconds))
+        .flatten();
+    let (renewal, meter) = if tick.is_some() {
+        (
+            usage_display::refill_label(window, now, config.reset_time_format),
+            usage_display::refill_meter(window, now, config.usage_amount_format, tick),
+        )
+    } else {
+        (
+            usage_display::reset_label(window, now, config.reset_time_format),
+            usage_display::usage_meter(window, now, config.usage_amount_format),
+        )
+    };
     usage_block_content(
         window_display_label(provider, &window.label),
         usage_display::usage_amount_label(window, now, config.usage_amount_format),
         UsageBlockDetails {
-            secondary: usage_display::reset_label(window, now, config.reset_time_format),
+            secondary: renewal,
             secondary_tooltip: None,
-            meter: usage_display::usage_meter(window, now, config.usage_amount_format),
+            meter,
             overage: overage_text(window),
         },
     )
@@ -631,7 +650,10 @@ fn extra_usage_cost_bar(
 }
 
 fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, Message> {
-    if provider == ProviderId::Codex || provider == ProviderId::Grok {
+    if matches!(
+        provider,
+        ProviderId::Codex | ProviderId::Grok | ProviderId::Kimi | ProviderId::CommandCode
+    ) {
         return credit_section(cost);
     }
     let (primary, iso_tip) = currency_format::format_provider_cost(cost);
@@ -644,11 +666,7 @@ fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, M
 }
 
 fn credit_section(cost: &ProviderCost) -> Element<'static, Message> {
-    let balance = if cost.used.fract() == 0.0 {
-        format!("{:.0}", cost.used)
-    } else {
-        format!("{:.2}", cost.used)
-    };
+    let balance = currency_format::format_credit_balance(cost);
 
     card(
         column![
@@ -736,15 +754,21 @@ fn secondary_cost_text(text: String, tooltip: Option<String>) -> Element<'static
 }
 
 fn usage_progress_bar(meter: usage_display::UsageMeter) -> Element<'static, Message> {
+    let level = UsageLevel::from_used(meter.used_percent);
     let progress: Element<'static, Message> = progress_bar(0.0..=100.0, meter.fill_percent)
         .length(Length::Fill)
         .girth(Length::Fixed(8.0))
+        .class(meter_class(level, card_meter_surface))
         .into();
 
     let bar = if let Some(marker_percent) = meter.marker_percent {
         cosmic::iced::widget::Stack::new()
             .push(progress)
-            .push(pace_marker(marker_percent))
+            .push(pace_marker(
+                marker_percent,
+                marker_percent <= meter.fill_percent,
+                level,
+            ))
             .width(Length::Fill)
             .height(Length::Fixed(8.0))
             .into()
@@ -760,7 +784,11 @@ fn usage_progress_bar(meter: usage_display::UsageMeter) -> Element<'static, Mess
     .into()
 }
 
-fn pace_marker(expected_percent: f32) -> Element<'static, Message> {
+fn pace_marker(
+    expected_percent: f32,
+    inside_fill: bool,
+    level: UsageLevel,
+) -> Element<'static, Message> {
     let left = pace_marker_portion(expected_percent);
     let right = 1000 - left;
     row![
@@ -768,11 +796,13 @@ fn pace_marker(expected_percent: f32) -> Element<'static, Message> {
         container(cosmic::iced::widget::Space::new())
             .width(Length::Fixed(3.0))
             .height(Length::Fixed(8.0))
-            .style(|theme: &cosmic::Theme| {
+            .style(move |theme: &cosmic::Theme| {
                 let cosmic = theme.cosmic();
+                let marker =
+                    theme_meter_colors(theme, level, card_meter_surface(theme)).marker(inside_fill);
                 widget::container::Style {
                     text_color: None,
-                    background: Some(Background::Color(cosmic.accent.pressed.into())),
+                    background: Some(Background::Color(marker)),
                     border: cosmic::iced::Border {
                         radius: cosmic.corner_radii.radius_xl.into(),
                         width: 0.0,

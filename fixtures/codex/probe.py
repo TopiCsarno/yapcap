@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Hit OpenAI/Codex OAuth token and ChatGPT usage endpoints (same shapes as yapcap Codex provider).
+"""Hit OpenAI/Codex OAuth token and ChatGPT usage endpoints (same shapes as tanken Codex provider).
 
 Writes oauth_token_response.json and oauth_usage_response.json in this directory.
 Captures may contain secrets; do not publish unredacted files.
 
 Credentials (later wins per field: file, then environment):
-  YapCap state: $XDG_STATE_HOME/yapcap/codex-accounts/<account-id>/tokens.json
+  Tanken state: $XDG_STATE_HOME/tanken/codex-accounts/<account-id>/tokens.json
     (falls back to ~/.local/state when XDG_STATE_HOME is unset).
     Optional ChatGPT-Account-Id for usage: provider_account_id from sibling metadata.json.
   Environment (optional overrides):
-    CODEX_REFRESH_TOKEN or YAPCAP_CODEX_REFRESH_TOKEN
-    CODEX_ACCESS_TOKEN or YAPCAP_CODEX_ACCESS_TOKEN
-    CHATGPT_ACCOUNT_ID or YAPCAP_CHATGPT_ACCOUNT_ID (optional; matches ChatGPT-Account-Id header)
+    CODEX_REFRESH_TOKEN or TANKEN_CODEX_REFRESH_TOKEN
+    CODEX_ACCESS_TOKEN or TANKEN_CODEX_ACCESS_TOKEN
+    CHATGPT_ACCOUNT_ID or TANKEN_CHATGPT_ACCOUNT_ID (optional; matches ChatGPT-Account-Id header)
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ TOKENS_NAMES = ("tokens.json", "token.json")
 def _default_codex_accounts_dir() -> Path:
     xdg = os.environ.get("XDG_STATE_HOME", "").strip()
     base = Path(xdg) if xdg else Path.home() / ".local" / "state"
-    return base / "yapcap" / "codex-accounts"
+    return base / "tanken" / "codex-accounts"
 
 
 def _pick_tokens_file(
@@ -225,7 +225,7 @@ def main() -> int:
         "--codex-accounts-dir",
         type=Path,
         default=default_accounts,
-        help=f"YapCap codex-accounts root (default: {default_accounts})",
+        help=f"Tanken codex-accounts root (default: {default_accounts})",
     )
     p.add_argument(
         "--tokens-file",
@@ -242,7 +242,7 @@ def main() -> int:
     p.add_argument(
         "--no-local-state",
         action="store_true",
-        help="Do not read tokens or metadata from YapCap state; use environment only",
+        help="Do not read tokens or metadata from Tanken state; use environment only",
     )
     p.add_argument("--token-only", action="store_true", help="Only POST token endpoint")
     p.add_argument("--usage-only", action="store_true", help="Only GET usage endpoint")
@@ -282,9 +282,9 @@ def main() -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
 
-    refresh = _env("CODEX_REFRESH_TOKEN", "YAPCAP_CODEX_REFRESH_TOKEN") or refresh
-    access = _env("CODEX_ACCESS_TOKEN", "YAPCAP_CODEX_ACCESS_TOKEN") or access
-    chatgpt_id = _env("CHATGPT_ACCOUNT_ID", "YAPCAP_CHATGPT_ACCOUNT_ID") or chatgpt_id
+    refresh = _env("CODEX_REFRESH_TOKEN", "TANKEN_CODEX_REFRESH_TOKEN") or refresh
+    access = _env("CODEX_ACCESS_TOKEN", "TANKEN_CODEX_ACCESS_TOKEN") or access
+    chatgpt_id = _env("CHATGPT_ACCOUNT_ID", "TANKEN_CHATGPT_ACCOUNT_ID") or chatgpt_id
 
     rec: dict[str, Any] | None = None
 
@@ -292,8 +292,8 @@ def main() -> int:
         if not args.usage_only:
             if not refresh:
                 print(
-                    "error: no refresh_token (log in with YapCap or set "
-                    "CODEX_REFRESH_TOKEN / YAPCAP_CODEX_REFRESH_TOKEN)",
+                    "error: no refresh_token (log in with Tanken or set "
+                    "CODEX_REFRESH_TOKEN / TANKEN_CODEX_REFRESH_TOKEN)",
                     file=sys.stderr,
                 )
                 return 1
@@ -307,7 +307,7 @@ def main() -> int:
         elif not access:
             print(
                 "error: --usage-only needs access_token in state or "
-                "CODEX_ACCESS_TOKEN / YAPCAP_CODEX_ACCESS_TOKEN",
+                "CODEX_ACCESS_TOKEN / TANKEN_CODEX_ACCESS_TOKEN",
                 file=sys.stderr,
             )
             return 1

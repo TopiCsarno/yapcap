@@ -25,7 +25,7 @@ use tokio::net::{TcpListener, TcpStream};
 const SUCCESS_PAGE_BODY: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Antigravity sign-in</title></head>\
      <body style=\"font-family: sans-serif; padding: 32px;\">\
      <h1>Signed in to Antigravity</h1>\
-     <p>You can close this tab and return to YapCap.</p>\
+     <p>You can close this tab and return to Tanken.</p>\
      </body></html>";
 
 #[derive(Debug, Clone)]
@@ -148,12 +148,13 @@ async fn run_login_inner(
         verify_reauth_email_match(expected, &claims.email)?;
     }
     let client = crate::runtime::http_client();
+    let ua = super::user_agent();
     let code_assist = load_code_assist_at(
         &client,
         &load_code_assist_url(),
         IDE_TYPE,
         &tokens.access_token,
-        Some(super::USER_AGENT),
+        Some(ua.as_ref()),
     )
     .await
     .unwrap_or_else(|error| {
@@ -364,7 +365,7 @@ fn managed_account_from_stored(
         account_root: stored.account_dir.clone(),
         email: stored.metadata.email.clone(),
         sub: claims.sub.clone(),
-        last_tier_id: code_assist.tier_id.clone(),
+        last_tier_id: super::tier::effective_tier_id(code_assist),
         created_at: existing.map_or(now, |account| account.created_at),
         updated_at: now,
         last_authenticated_at: Some(now),
@@ -416,7 +417,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("yapcap-antigravity-login-{name}-{nanos}"));
+        let path = std::env::temp_dir().join(format!("tanken-antigravity-login-{name}-{nanos}"));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -448,6 +449,7 @@ mod tests {
     fn sample_code_assist() -> LoadCodeAssist {
         LoadCodeAssist {
             tier_id: Some("g1-pro-tier".to_string()),
+            paid_tier_id: None,
             cloudaicompanion_project: None,
         }
     }
@@ -529,7 +531,7 @@ mod tests {
         }
 
         assert_eq!(second.account.id, "antigravity-existing");
-        let storage = ProviderAccountStorage::new(state_root.join("yapcap/antigravity-accounts"));
+        let storage = ProviderAccountStorage::new(state_root.join("tanken/antigravity-accounts"));
         let tokens = storage.load_tokens("antigravity-existing").unwrap();
         assert_eq!(tokens.access_token, "access-2");
         assert!(storage.load_tokens("antigravity-new").is_err());

@@ -1,0 +1,52 @@
+{
+  "id": "io.github.Ashex.Tanken",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "25.08",
+  "base": "com.system76.Cosmic.BaseApp",
+  "base-version": "stable",
+  "sdk": "org.freedesktop.Sdk",
+  "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.rust-stable"
+  ],
+  "command": "tanken",
+  "finish-args": [
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--device=dri",
+    "--share=network",
+    "--talk-name=com.system76.CosmicSettingsDaemon",
+    "--talk-name=com.system76.CosmicSettingsDaemon.Config",
+    "--talk-name=com.system76.CosmicSettingsDaemon.Config.*",
+    "--filesystem=~/.config/cosmic:rw",
+    "--filesystem=home:ro"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": {
+      "CARGO_HOME": "/run/build/tanken/cargo"
+    }
+  },
+  "modules": [
+    {
+      "name": "tanken",
+      "buildsystem": "simple",
+      "build-commands": [
+        "cargo --offline fetch --manifest-path Cargo.toml --verbose",
+        "cargo --offline build --release --verbose",
+        "install -Dm0755 target/release/tanken /app/bin/tanken",
+        "install -Dm0644 resources/app.desktop /app/share/applications/io.github.Ashex.Tanken.desktop",
+        "install -Dm0644 resources/app.metainfo.xml /app/share/metainfo/io.github.Ashex.Tanken.metainfo.xml",
+        "install -Dm0644 resources/tanken.svg /app/share/icons/hicolor/scalable/apps/io.github.Ashex.Tanken.svg"
+      ],
+      "sources": [
+        {
+          "type": "git",
+          "url": "https://github.com/Ashex/tanken.git",
+          "commit": "9f40647fd60db17bfb52dd9ef58019787453c000"
+        },
+        "cargo-sources.json"
+      ]
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 # Resources
 
-- `app.desktop` and `app-debug.desktop` define desktop launchers.
-- `app.metainfo.xml` contains AppStream metadata.
-- `icon.svg` is the application icon.
-- `providers/` contains provider artwork.
-- `screenshots/` contains README and release screenshots.
-- `ui-prototype/` contains throwaway UI exploration artifacts.
+- `app.desktop`, `app-debug.desktop`: launchers (release and debug).
+- `app.metainfo.xml`: AppStream metadata; its screenshot URLs pin a commit SHA of `resources/screenshots/`.
+- `tanken.svg`: application icon, installed as `io.github.Ashex.Tanken.svg` by Flatpak, deb and rpm.
+- `providers/`, `screenshots/`, `ui-prototype/`: see their own AGENTS.md.
+
+Changing launcher/metainfo/icon names requires updating `Cargo.toml` asset lists and `packaging/`.

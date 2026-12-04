@@ -17,9 +17,9 @@ Credentials (later wins per field: file, then environment):
   Gemini CLI state: ~/.gemini/oauth_creds.json
     Fields used: access_token, refresh_token, expiry_date (Unix ms), id_token.
   Environment (optional overrides):
-    GEMINI_REFRESH_TOKEN or YAPCAP_GEMINI_REFRESH_TOKEN
-    GEMINI_ACCESS_TOKEN  or YAPCAP_GEMINI_ACCESS_TOKEN
-    GEMINI_PROJECT_ID    or YAPCAP_GEMINI_PROJECT_ID  (skips loadCodeAssist discovery)
+    GEMINI_REFRESH_TOKEN or TANKEN_GEMINI_REFRESH_TOKEN
+    GEMINI_ACCESS_TOKEN  or TANKEN_GEMINI_ACCESS_TOKEN
+    GEMINI_PROJECT_ID    or TANKEN_GEMINI_PROJECT_ID  (skips loadCodeAssist discovery)
 
 The OAuth client_id / client_secret are the public values embedded in the official
 @google/gemini-cli build (extracted from its OAUTH_CLIENT_ID / OAUTH_CLIENT_SECRET
@@ -279,9 +279,9 @@ def main() -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
 
-    refresh = _env("GEMINI_REFRESH_TOKEN", "YAPCAP_GEMINI_REFRESH_TOKEN") or refresh
-    access = _env("GEMINI_ACCESS_TOKEN", "YAPCAP_GEMINI_ACCESS_TOKEN") or access
-    project_override = args.project_id or _env("GEMINI_PROJECT_ID", "YAPCAP_GEMINI_PROJECT_ID")
+    refresh = _env("GEMINI_REFRESH_TOKEN", "TANKEN_GEMINI_REFRESH_TOKEN") or refresh
+    access = _env("GEMINI_ACCESS_TOKEN", "TANKEN_GEMINI_ACCESS_TOKEN") or access
+    project_override = args.project_id or _env("GEMINI_PROJECT_ID", "TANKEN_GEMINI_PROJECT_ID")
 
     try:
         should_refresh = args.token_only or args.force_refresh or not access or _token_expired_soon(expiry_ms)
@@ -289,7 +289,7 @@ def main() -> int:
             if not refresh:
                 print(
                     "error: no refresh_token (log into gemini-cli or set "
-                    "GEMINI_REFRESH_TOKEN / YAPCAP_GEMINI_REFRESH_TOKEN)",
+                    "GEMINI_REFRESH_TOKEN / TANKEN_GEMINI_REFRESH_TOKEN)",
                     file=sys.stderr,
                 )
                 return 1

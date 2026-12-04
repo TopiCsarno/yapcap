@@ -319,7 +319,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("yapcap-cursor-refresh-{name}-{nanos}"))
+        std::env::temp_dir().join(format!("tanken-cursor-refresh-{name}-{nanos}"))
     }
 
     fn create_test_account(

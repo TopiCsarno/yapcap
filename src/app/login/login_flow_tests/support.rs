@@ -9,7 +9,7 @@ use chrono::Utc;
 use std::path::PathBuf;
 
 pub(super) fn test_app() -> AppModel {
-    let lock_path = std::env::temp_dir().join("yapcap-login-flow-test-unused-owner.lock");
+    let lock_path = std::env::temp_dir().join("tanken-login-flow-test-unused-owner.lock");
     AppModel {
         core: cosmic::Core::default(),
         popup: None,
@@ -31,6 +31,9 @@ pub(super) fn test_app() -> AppModel {
             lock_path,
         },
         refresh_owner: None,
+        refresh_batches: Vec::new(),
+        next_refresh_batch_token: 1,
+        codex_reset: None,
         codex_login: None,
         codex_login_handle: None,
         claude_login: None,
@@ -44,7 +47,11 @@ pub(super) fn test_app() -> AppModel {
         minimax_login: None,
         minimax_login_handle: None,
         kimi_login: None,
+        synthetic_login: None,
+        synthetic_login_handle: None,
         kimi_login_handle: None,
+        openrouter_login: None,
+        openrouter_login_handle: None,
         antigravity_login: None,
         antigravity_login_handle: None,
         opencode_go_login: None,
@@ -53,13 +60,15 @@ pub(super) fn test_app() -> AppModel {
         grok_login_handle: None,
         zai_login: None,
         zai_login_handle: None,
+        command_code_login: None,
+        command_code_login_handle: None,
     }
 }
 
 pub(super) fn isolated_xdg(name: &str) -> (crate::test_support::TestEnv, PathBuf) {
     let mut env = crate::test_support::test_env();
     let state_root = std::env::temp_dir().join(format!(
-        "yapcap-login-flow-test-{name}-{}",
+        "tanken-login-flow-test-{name}-{}",
         std::process::id()
     ));
     env.set("XDG_STATE_HOME", &state_root);
@@ -71,7 +80,7 @@ pub(super) fn codex_account(id: &str) -> ManagedCodexAccountConfig {
     ManagedCodexAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        codex_home: PathBuf::from("/tmp/yapcap/codex-1"),
+        codex_home: PathBuf::from("/tmp/tanken/codex-1"),
         email: Some("user@example.com".to_string()),
         provider_account_id: None,
         created_at: Utc::now(),
@@ -84,7 +93,7 @@ pub(super) fn claude_account(id: &str) -> ManagedClaudeAccountConfig {
     ManagedClaudeAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        config_dir: PathBuf::from("/tmp/yapcap/claude"),
+        config_dir: PathBuf::from("/tmp/tanken/claude"),
         email: Some(format!("{id}@example.com")),
         organization: None,
         subscription_type: None,
@@ -98,7 +107,7 @@ pub(super) fn gemini_account(id: &str) -> ManagedGeminiAccountConfig {
     ManagedGeminiAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        account_root: PathBuf::from("/tmp/yapcap/gemini"),
+        account_root: PathBuf::from("/tmp/tanken/gemini"),
         email: format!("{id}@example.com"),
         sub: id.to_string(),
         hd: None,
@@ -114,7 +123,7 @@ pub(super) fn antigravity_account(id: &str) -> ManagedAntigravityAccountConfig {
     ManagedAntigravityAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        account_root: PathBuf::from("/tmp/yapcap/antigravity"),
+        account_root: PathBuf::from("/tmp/tanken/antigravity"),
         email: format!("{id}@example.com"),
         sub: id.to_string(),
         last_tier_id: None,
@@ -140,7 +149,7 @@ pub(super) fn grok_account(id: &str) -> ManagedGrokAccountConfig {
     ManagedGrokAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        config_dir: PathBuf::from(format!("/tmp/yapcap/grok/{id}")),
+        config_dir: PathBuf::from(format!("/tmp/tanken/grok/{id}")),
         email: Some(format!("{id}@example.com")),
         provider_account_id: Some(format!("uid-{id}")),
         team_id: None,

@@ -383,7 +383,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("yapcap-codex-login-{name}-{nanos}"));
+        let path = std::env::temp_dir().join(format!("tanken-codex-login-{name}-{nanos}"));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -438,7 +438,7 @@ mod tests {
     }
 
     #[test]
-    fn commits_codex_oauth_account_to_yapcap_storage() {
+    fn commits_codex_oauth_account_to_tanken_storage() {
         let _guard = test_support::env_lock();
         let state_root = temp_state("commit");
         unsafe {
@@ -466,7 +466,7 @@ mod tests {
         assert!(success.account.codex_home.join("metadata.json").exists());
         assert!(success.account.codex_home.join("tokens.json").exists());
 
-        let storage = ProviderAccountStorage::new(state_root.join("yapcap/codex-accounts"));
+        let storage = ProviderAccountStorage::new(state_root.join("tanken/codex-accounts"));
         let tokens = storage.load_tokens("codex-test").unwrap();
         assert_eq!(tokens.access_token, "access-1");
         assert_eq!(tokens.refresh_token, "refresh");
@@ -516,7 +516,7 @@ mod tests {
         );
         assert!(second.account.codex_home.ends_with("codex-new"));
 
-        let storage = ProviderAccountStorage::new(state_root.join("yapcap/codex-accounts"));
+        let storage = ProviderAccountStorage::new(state_root.join("tanken/codex-accounts"));
         let original_tokens = storage.load_tokens("codex-existing").unwrap();
         assert_eq!(original_tokens.access_token, "access-1");
         let new_tokens = storage.load_tokens("codex-new").unwrap();
@@ -545,7 +545,7 @@ mod tests {
         assert!(result.is_err());
         assert!(
             !state_root
-                .join("yapcap/codex-accounts/codex-failed")
+                .join("tanken/codex-accounts/codex-failed")
                 .exists()
         );
     }

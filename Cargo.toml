@@ -1,38 +1,38 @@
 [package]
-name = "yapcap"
-version = "0.6.0"
+name = "tanken"
+version = "1.0.0"
 edition = "2024"
 license = "MPL-2.0"
-description = "COSMIC panel applet for Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, and Grok usage"
-repository = "https://github.com/TopiCsarno/yapcap"
+description = "COSMIC panel applet for Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, OpenRouter, and Grok usage"
+repository = "https://github.com/Ashex/tanken"
 
 [package.metadata.deb]
-name = "yapcap"
-maintainer = "Topi Csarno <TopiCsarno@users.noreply.github.com>"
+name = "tanken"
+maintainer = "Evelyn <noemail@kandake.africa>"
 depends = "$auto, libxkbcommon0, libwayland-client0, libfontconfig1"
 section = "utils"
 priority = "optional"
 assets = [
-    ["target/release/yapcap", "usr/bin/", "755"],
-    ["resources/app.desktop", "usr/share/applications/io.github.TopiCsarno.YapCap.desktop", "644"],
-    ["resources/app.metainfo.xml", "usr/share/metainfo/io.github.TopiCsarno.YapCap.metainfo.xml", "644"],
-    ["resources/icon.svg", "usr/share/icons/hicolor/scalable/apps/io.github.TopiCsarno.YapCap.svg", "644"],
-    ["README.md", "usr/share/doc/yapcap/README.md", "644"],
+    ["target/release/tanken", "usr/bin/", "755"],
+    ["resources/app.desktop", "usr/share/applications/io.github.Ashex.Tanken.desktop", "644"],
+    ["resources/app.metainfo.xml", "usr/share/metainfo/io.github.Ashex.Tanken.metainfo.xml", "644"],
+    ["resources/tanken.svg", "usr/share/icons/hicolor/scalable/apps/io.github.Ashex.Tanken.svg", "644"],
+    ["README.md", "usr/share/doc/tanken/README.md", "644"],
 ]
 extended-description = """
-YapCap is a native COSMIC panel applet that surfaces local usage limits for \
-Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, and Grok from accounts added in YapCap.
+Tanken is a native COSMIC panel applet that surfaces local usage limits for \
+Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, OpenRouter, and Grok from accounts added in Tanken.
 """
 
 [package.metadata.generate-rpm]
 summary = "COSMIC panel applet for AI coding usage tracking"
 license = "MPL-2.0"
 assets = [
-    { source = "target/release/yapcap", dest = "/usr/bin/yapcap", mode = "755" },
-    { source = "resources/app.desktop", dest = "/usr/share/applications/io.github.TopiCsarno.YapCap.desktop", mode = "644" },
-    { source = "resources/app.metainfo.xml", dest = "/usr/share/metainfo/io.github.TopiCsarno.YapCap.metainfo.xml", mode = "644" },
-    { source = "resources/icon.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.TopiCsarno.YapCap.svg", mode = "644" },
-    { source = "README.md", dest = "/usr/share/doc/yapcap/README.md", mode = "644", doc = true },
+    { source = "target/release/tanken", dest = "/usr/bin/tanken", mode = "755" },
+    { source = "resources/app.desktop", dest = "/usr/share/applications/io.github.Ashex.Tanken.desktop", mode = "644" },
+    { source = "resources/app.metainfo.xml", dest = "/usr/share/metainfo/io.github.Ashex.Tanken.metainfo.xml", mode = "644" },
+    { source = "resources/tanken.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.Ashex.Tanken.svg", mode = "644" },
+    { source = "README.md", dest = "/usr/share/doc/tanken/README.md", mode = "644", doc = true },
 ]
 
 [dependencies]
@@ -54,6 +54,7 @@ tokio = { version = "1.48.0", features = ["full"] }
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
 
 [dependencies.i18n-embed]
 version = "0.16"

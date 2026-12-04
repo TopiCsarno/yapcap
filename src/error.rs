@@ -4,6 +4,7 @@ use std::num::ParseFloatError;
 use std::path::PathBuf;
 
 use crate::model::ProviderId;
+use crate::providers::command_code::CommandCodeError;
 use thiserror::Error;
 
 pub type Result<T, E = AppError> = std::result::Result<T, E>;
@@ -67,6 +68,12 @@ impl From<KimiError> for AppError {
     }
 }
 
+impl From<SyntheticError> for AppError {
+    fn from(value: SyntheticError) -> Self {
+        Self::Provider(ProviderError::Synthetic(value))
+    }
+}
+
 impl From<AntigravityError> for AppError {
     fn from(value: AntigravityError) -> Self {
         Self::Provider(ProviderError::Antigravity(value))
@@ -79,9 +86,21 @@ impl From<OpenCodeGoError> for AppError {
     }
 }
 
+impl From<CommandCodeError> for AppError {
+    fn from(value: CommandCodeError) -> Self {
+        Self::Provider(ProviderError::CommandCode(value))
+    }
+}
+
 impl From<GrokError> for AppError {
     fn from(value: GrokError) -> Self {
         Self::Provider(ProviderError::Grok(value))
+    }
+}
+
+impl From<OpenRouterError> for AppError {
+    fn from(value: OpenRouterError) -> Self {
+        Self::Provider(ProviderError::OpenRouter(value))
     }
 }
 
@@ -133,6 +152,9 @@ impl AppError {
             Self::Provider(ProviderError::Antigravity(e)) => e.rate_limit_retry_after_secs(),
             Self::Provider(ProviderError::OpenCodeGo(e)) => e.rate_limit_retry_after_secs(),
             Self::Provider(ProviderError::Grok(e)) => e.rate_limit_retry_after_secs(),
+            Self::Provider(ProviderError::Synthetic(e)) => e.rate_limit_retry_after_secs(),
+            Self::Provider(ProviderError::CommandCode(e)) => e.rate_limit_retry_after_secs(),
+            Self::Provider(ProviderError::OpenRouter(e)) => e.rate_limit_retry_after_secs(),
             _ => None,
         }
     }
@@ -174,6 +196,12 @@ pub enum ProviderError {
     OpenCodeGo(#[from] OpenCodeGoError),
     #[error(transparent)]
     Grok(#[from] GrokError),
+    #[error(transparent)]
+    Synthetic(#[from] SyntheticError),
+    #[error(transparent)]
+    CommandCode(#[from] CommandCodeError),
+    #[error(transparent)]
+    OpenRouter(#[from] OpenRouterError),
 }
 
 impl ProviderError {
@@ -191,6 +219,9 @@ impl ProviderError {
             Self::Antigravity(error) => error.is_network_unavailable(),
             Self::OpenCodeGo(error) => error.is_network_unavailable(),
             Self::Grok(error) => error.is_network_unavailable(),
+            Self::Synthetic(error) => error.is_network_unavailable(),
+            Self::CommandCode(error) => error.is_network_unavailable(),
+            Self::OpenRouter(error) => error.is_network_unavailable(),
         }
     }
 
@@ -208,6 +239,9 @@ impl ProviderError {
             Self::Antigravity(error) => error.requires_user_action(),
             Self::OpenCodeGo(error) => error.requires_user_action(),
             Self::Grok(error) => error.requires_user_action(),
+            Self::Synthetic(error) => error.requires_user_action(),
+            Self::CommandCode(error) => error.requires_user_action(),
+            Self::OpenRouter(error) => error.requires_user_action(),
         }
     }
 
@@ -225,6 +259,9 @@ impl ProviderError {
             Self::Antigravity(error) => error.is_transient(),
             Self::OpenCodeGo(error) => error.is_transient(),
             Self::Grok(error) => error.is_transient(),
+            Self::Synthetic(error) => error.is_transient(),
+            Self::CommandCode(error) => error.is_transient(),
+            Self::OpenRouter(error) => error.is_transient(),
         }
     }
 }
@@ -762,6 +799,51 @@ impl KimiError {
 }
 
 #[derive(Debug, Error)]
+pub enum SyntheticError {
+    #[error("Synthetic login required")]
+    LoginRequired,
+    #[error("Synthetic quota request failed")]
+    UsageRequest(#[source] reqwest::Error),
+    #[error("Synthetic quota endpoint returned HTTP {status}")]
+    UsageHttp { status: u16 },
+    #[error("Synthetic quota endpoint returned error")]
+    UsageEndpoint(#[source] reqwest::Error),
+    #[error("failed to decode Synthetic quota response")]
+    DecodeUsage(#[source] serde_json::Error),
+    #[error("Synthetic response had no usage windows")]
+    NoUsageData,
+}
+
+impl SyntheticError {
+    #[must_use]
+    pub fn is_network_unavailable(&self) -> bool {
+        match self {
+            Self::UsageRequest(source) => request_could_not_reach_network(source),
+            _ => false,
+        }
+    }
+
+    #[must_use]
+    pub fn requires_user_action(&self) -> bool {
+        matches!(self, Self::LoginRequired)
+    }
+
+    #[must_use]
+    pub fn rate_limit_retry_after_secs(&self) -> Option<u64> {
+        None
+    }
+
+    #[must_use]
+    pub fn is_transient(&self) -> bool {
+        match self {
+            Self::UsageRequest(source) => request_could_not_reach_network(source),
+            Self::UsageHttp { status } => *status >= 500,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Error)]
 pub enum AntigravityError {
     #[error("antigravity token refresh request failed")]
     TokenRefreshRequest(#[source] reqwest::Error),
@@ -969,6 +1051,59 @@ impl GrokError {
             }
             Self::TokenRefreshHttp { status } => *status == 429 || *status >= 500,
             Self::UsageEndpoint { status, .. } => *status == 429 || *status >= 500,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum OpenRouterError {
+    #[error("OpenRouter login required")]
+    LoginRequired,
+    #[error("OpenRouter usage request failed")]
+    UsageRequest(#[source] reqwest::Error),
+    #[error("OpenRouter usage endpoint returned HTTP {status}")]
+    UsageHttp { status: u16 },
+    #[error("OpenRouter usage endpoint returned error")]
+    UsageEndpoint(#[source] reqwest::Error),
+    #[error("failed to decode OpenRouter usage response")]
+    DecodeUsage(#[source] serde_json::Error),
+    #[error("OpenRouter response had no usage windows")]
+    NoUsageData,
+    #[error("Rate limited by OpenRouter — will retry automatically")]
+    RateLimited { retry_after_secs: Option<u64> },
+    #[error("OpenRouter API error: {message}")]
+    ApiError { message: String },
+}
+
+impl OpenRouterError {
+    #[must_use]
+    pub fn is_network_unavailable(&self) -> bool {
+        match self {
+            Self::UsageRequest(source) => request_could_not_reach_network(source),
+            _ => false,
+        }
+    }
+
+    #[must_use]
+    pub fn requires_user_action(&self) -> bool {
+        matches!(self, Self::LoginRequired)
+    }
+
+    #[must_use]
+    pub fn rate_limit_retry_after_secs(&self) -> Option<u64> {
+        match self {
+            Self::RateLimited { retry_after_secs } => *retry_after_secs,
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_transient(&self) -> bool {
+        match self {
+            Self::RateLimited { .. } => true,
+            Self::UsageRequest(source) => request_could_not_reach_network(source),
+            Self::UsageHttp { status } => *status >= 500,
             _ => false,
         }
     }

@@ -1,9 +1,22 @@
 # Provider Adapters
 
-Each adapter implements the shared provider contract for one provider:
+One `<provider>_adapter.rs` per provider implementing `ProviderAdapter` (see `../interface.rs`); `adapters.rs` registers them in `adapter()` and holds shared helpers. Parsing, endpoints, and credential schemas stay in the provider directory.
 
-- `antigravity_adapter.rs`, `claude_adapter.rs`, `codex_adapter.rs`, `copilot_adapter.rs`, `cursor_adapter.rs`, and `grok_adapter.rs` cover OAuth or local-token providers.
-- `gemini_adapter.rs` covers Google Code Assist usage.
-- `kimi_adapter.rs`, `minimax_adapter.rs`, `opencode_go_adapter.rs`, and `zai_adapter.rs` cover API-key providers.
+## What an adapter owns
+- `discover_accounts`: maps the provider module's discovered accounts to `ProviderAccountDescriptor`, picking the action list (`Delete` + `Reauthenticate` by default; Cursor uses `Delete` + `Rescan`; Codex/Copilot add `RestoreFromOpenCode` conditionally; Grok adds `RestoreFromGrok` when `~/.grok/auth.json` is usable) and wrapping the matching `Managed*AccountConfig` into `ProviderAccountHandle`.
+- `delete_account`: removes the storage dir plus the config entry and selected id. Claude, Command Code, and every API-key adapter return `false` and leave config untouched if storage deletion fails; Antigravity, Codex, Copilot, Cursor, Gemini, and Grok log the failure and still remove the config entry.
+- `reconcile_provider_accounts`: calls `reconcile_provider_account_descriptors`, then sets `system_active_account_id`. Codex also flips accounts with missing/unreadable credentials to `ActionRequired`/`Error`.
+- `fetch_account`: matches its own handle variant, else `AppError::InvalidAccountHandle`.
+- Overrides: `selection_required_message` (Codex, Kimi, Minimax, OpenRouter, Synthetic, Zai), `supports_opencode_import` (Codex, Copilot), `account_label`/`account_status` (Claude; Cursor status), `refresh_account_statuses` (Cursor only).
 
-Adapters coordinate provider modules; endpoint parsing and credential schemas belong in the provider directory.
+## `adapters.rs` helpers
+- `reconcile_provider_account_descriptors`: prunes state entries and selected ids to valid descriptors, truncates selection to one, auto-selects a sole account, sets `AccountSelectionStatus` (`LoginRequired` with 0 accounts, `SelectionRequired` when none selected), and clears the "Not refreshed yet" placeholder error.
+- `*_system_active_account_id`: how the host's own login is mapped to a managed account: files (`~/.codex/auth.json`, `~/.claude.json`, `~/.gemini/google_accounts.json`, `~/.grok/auth.json`, Cursor state DB) or env vars (`MINIMAX_API_KEY`, `KIMI_API_KEY`, `OPENROUTER_API_KEY`, OpenCode Go's discovery). Synthetic always returns `None`.
+- `remove_managed_codex_account` / `remove_managed_cursor_account` are the log-and-continue storage removers used by those two adapters.
+
+## When you change X, also update Y
+- Capabilities or actions: `../registry/tests.rs` and `../registry/account_facts_tests.rs`.
+- A provider's config field names (`<provider>_managed_accounts`, `selected_<provider>_account_ids`): the `delete_account` retain calls here, not just the provider module and `src/config.rs`.
+
+## Tests
+Inline tests exist only in `adapters.rs` (every `ProviderId` has an adapter) and `zai_adapter.rs`; contract tests are in `../registry/`. Run `cargo test providers::adapters providers::registry`.

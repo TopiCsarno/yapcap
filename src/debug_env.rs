@@ -2,7 +2,7 @@
 
 use crate::model::{AccountSelectionStatus, AppState, ProviderId, ProviderRuntimeState};
 
-const DEBUG_ENV: &str = "YAPCAP_DEBUG";
+const DEBUG_ENV: &str = "TANKEN_DEBUG";
 
 pub fn apply(state: &mut AppState) {
     let Ok(raw) = std::env::var(DEBUG_ENV) else {

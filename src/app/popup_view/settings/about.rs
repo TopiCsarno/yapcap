@@ -5,9 +5,10 @@ use super::super::{
     component_surface_color, container, fl, widget,
 };
 
-const REPOSITORY_URL: &str = "https://github.com/TopiCsarno/yapcap";
-const SUPPORT_URL: &str = "https://github.com/TopiCsarno/yapcap/issues";
-const DEVELOPER_URL: &str = "https://github.com/TopiCsarno";
+const REPOSITORY_URL: &str = "https://github.com/Ashex/tanken";
+const SUPPORT_URL: &str = "https://github.com/Ashex/tanken/issues";
+const DEVELOPER_URL: &str = "https://github.com/Ashex";
+const ORIGINAL_PROJECT_URL: &str = "https://github.com/TopiCsarno/yapcap";
 const LICENSE_URL: &str = "https://www.mozilla.org/en-US/MPL/2.0/";
 
 pub(super) fn about_view(update_status: &UpdateStatus) -> Element<'static, Message> {
@@ -29,6 +30,10 @@ pub(super) fn about_view(update_status: &UpdateStatus) -> Element<'static, Messa
         .push(link_section(
             fl!("about-developer"),
             [(fl!("about-developer-name"), DEVELOPER_URL)],
+        ))
+        .push(link_section(
+            fl!("about-credits"),
+            [(fl!("about-original-author"), ORIGINAL_PROJECT_URL)],
         ))
         .push(link_section(
             fl!("about-license"),

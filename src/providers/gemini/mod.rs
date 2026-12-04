@@ -522,7 +522,7 @@ mod tests {
         ManagedGeminiAccountConfig {
             id: "gemini-test".to_string(),
             label: "user@example.com".to_string(),
-            account_root: PathBuf::from("/tmp/yapcap/gemini-test"),
+            account_root: PathBuf::from("/tmp/tanken/gemini-test"),
             email: "user@example.com".to_string(),
             sub: "1234567890".to_string(),
             hd: None,

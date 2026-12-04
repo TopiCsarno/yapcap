@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod login;
+mod moonshot;
 pub mod opencode;
 pub mod storage;
 
@@ -74,17 +75,52 @@ pub async fn fetch(
         .filter(|key| !key.is_empty())
         .ok_or(KimiError::LoginRequired)?;
 
+    match fetch_kimi(client, &api_key).await {
+        Err(primary) if falls_back_to_moonshot(&primary) => moonshot::fetch(client, &api_key)
+            .await
+            .map_err(|fallback| fallback_error(primary, fallback)),
+        result => result,
+    }
+}
+
+fn falls_back_to_moonshot(error: &KimiError) -> bool {
+    matches!(error, KimiError::LoginRequired | KimiError::NoUsageData)
+}
+
+fn fallback_error(primary: KimiError, fallback: KimiError) -> KimiError {
+    if falls_back_to_moonshot(&fallback) {
+        primary
+    } else {
+        fallback
+    }
+}
+
+async fn fetch_kimi(client: &reqwest::Client, api_key: &str) -> Result<UsageSnapshot, KimiError> {
+    let body = get_body(client, KIMI_API_URL, api_key).await?;
+    parse(&body, Utc::now())
+}
+
+async fn get_body(client: &reqwest::Client, url: &str, api_key: &str) -> Result<String, KimiError> {
     let response = client
-        .get(KIMI_API_URL)
+        .get(url)
         .header(reqwest::header::ACCEPT, "application/json")
         .bearer_auth(api_key)
         .send()
         .await
         .map_err(KimiError::UsageRequest)?;
 
+    handle_status(&response)?;
+
+    let response = response
+        .error_for_status()
+        .map_err(KimiError::UsageEndpoint)?;
+    response.text().await.map_err(KimiError::UsageEndpoint)
+}
+
+fn handle_status(response: &reqwest::Response) -> Result<(), KimiError> {
     match response.status() {
         reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN => {
-            return Err(KimiError::LoginRequired);
+            Err(KimiError::LoginRequired)
         }
         reqwest::StatusCode::TOO_MANY_REQUESTS => {
             let retry_after_secs = response
@@ -92,21 +128,13 @@ pub async fn fetch(
                 .get(reqwest::header::RETRY_AFTER)
                 .and_then(|value| value.to_str().ok())
                 .and_then(|value| value.parse().ok());
-            return Err(KimiError::RateLimited { retry_after_secs });
+            Err(KimiError::RateLimited { retry_after_secs })
         }
-        status if status.is_server_error() => {
-            return Err(KimiError::UsageHttp {
-                status: status.as_u16(),
-            });
-        }
-        _ => {}
+        status if status.is_server_error() => Err(KimiError::UsageHttp {
+            status: status.as_u16(),
+        }),
+        _ => Ok(()),
     }
-
-    let response = response
-        .error_for_status()
-        .map_err(KimiError::UsageEndpoint)?;
-    let body = response.text().await.map_err(KimiError::UsageEndpoint)?;
-    parse(&body, Utc::now())
 }
 
 pub fn parse(body: &str, updated_at: DateTime<Utc>) -> Result<UsageSnapshot, KimiError> {
@@ -301,6 +329,40 @@ mod tests {
         let result = parse(r#"{"error":{"message":"invalid request"}}"#, updated_at());
 
         assert!(matches!(result, Err(KimiError::ApiError { .. })));
+    }
+
+    #[test]
+    fn falls_back_to_moonshot_only_for_missing_usage_or_auth() {
+        assert!(falls_back_to_moonshot(&KimiError::LoginRequired));
+        assert!(falls_back_to_moonshot(&KimiError::NoUsageData));
+        assert!(!falls_back_to_moonshot(&KimiError::RateLimited {
+            retry_after_secs: Some(5)
+        }));
+        assert!(!falls_back_to_moonshot(&KimiError::UsageHttp {
+            status: 503
+        }));
+        assert!(!falls_back_to_moonshot(&KimiError::ApiError {
+            message: "boom".to_string()
+        }));
+        let decode = serde_json::from_str::<KimiUsageResponse>("not json").unwrap_err();
+        assert!(!falls_back_to_moonshot(&KimiError::DecodeUsage(decode)));
+    }
+
+    #[test]
+    fn fallback_failure_keeps_primary_error_unless_it_is_informative() {
+        let kept = fallback_error(KimiError::NoUsageData, KimiError::LoginRequired);
+        assert!(matches!(kept, KimiError::NoUsageData));
+
+        let kept = fallback_error(KimiError::LoginRequired, KimiError::NoUsageData);
+        assert!(matches!(kept, KimiError::LoginRequired));
+
+        let replaced = fallback_error(
+            KimiError::NoUsageData,
+            KimiError::RateLimited {
+                retry_after_secs: None,
+            },
+        );
+        assert!(matches!(replaced, KimiError::RateLimited { .. }));
     }
 
     #[test]

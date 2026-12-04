@@ -88,7 +88,12 @@ impl Drop for RefreshOwnerInner {
 
 #[must_use]
 pub fn lock_path(paths: &AppPaths) -> PathBuf {
-    paths.state_dir.join("refresh-owner.lock")
+    let file_name = if crate::demo_env::is_active() {
+        "refresh-owner-demo.lock"
+    } else {
+        "refresh-owner.lock"
+    };
+    paths.state_dir.join(file_name)
 }
 
 pub fn try_acquire(lock_path: PathBuf) -> io::Result<RefreshOwnerAttempt> {
@@ -104,6 +109,27 @@ pub fn try_acquire(lock_path: PathBuf) -> io::Result<RefreshOwnerAttempt> {
         }
         Err(error) => Err(error),
     }
+}
+
+#[derive(Debug)]
+pub struct FileLock {
+    file: File,
+}
+
+impl Drop for FileLock {
+    fn drop(&mut self) {
+        let _ = unlock(&self.file);
+    }
+}
+
+pub fn lock_config_writes(paths: &AppPaths) -> io::Result<FileLock> {
+    lock_file_exclusive(&paths.state_dir.join("config-write.lock"))
+}
+
+pub(crate) fn lock_file_exclusive(path: &Path) -> io::Result<FileLock> {
+    let file = open_lock_file(path)?;
+    lock_blocking(&file)?;
+    Ok(FileLock { file })
 }
 
 fn process_id() -> String {
@@ -262,6 +288,24 @@ mod tests {
         handle.join().unwrap();
 
         assert!(acquired_path.ends_with("refresh-owner.lock"));
+    }
+
+    #[test]
+    fn exclusive_file_lock_blocks_until_holder_drops() {
+        let path = temp_lock_path();
+        let holder = lock_file_exclusive(&path).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let waiting_path = path.clone();
+
+        let handle = std::thread::spawn(move || {
+            let _lock = lock_file_exclusive(&waiting_path).unwrap();
+            tx.send(()).unwrap();
+        });
+
+        assert!(rx.recv_timeout(Duration::from_millis(100)).is_err());
+        drop(holder);
+        rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        handle.join().unwrap();
     }
 
     #[test]

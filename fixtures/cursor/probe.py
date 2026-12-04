@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hit Cursor token refresh and cookie-authenticated Cursor web API (same shapes as yapcap Cursor provider).
+"""Hit Cursor token refresh and cookie-authenticated Cursor web API (same shapes as tanken Cursor provider).
 
 Writes in this directory:
   oauth_token_response.json   POST token refresh on api2.cursor.sh
@@ -9,14 +9,14 @@ Writes in this directory:
 Captures may contain secrets; do not publish unredacted files.
 
 Credentials (later wins per field: file, then environment):
-  YapCap state: $XDG_STATE_HOME/yapcap/cursor-accounts/<account>/tokens.json
+  Tanken state: $XDG_STATE_HOME/tanken/cursor-accounts/<account>/tokens.json
     token_id builds WorkosCursorSessionToken per refresh.rs when present; otherwise
     access_token alone is sent as Cookie (legacy path).
 
   Environment (optional overrides):
-    CURSOR_REFRESH_TOKEN or YAPCAP_CURSOR_REFRESH_TOKEN
-    CURSOR_ACCESS_TOKEN or YAPCAP_CURSOR_ACCESS_TOKEN
-    CURSOR_TOKEN_ID / YAPCAP_CURSOR_TOKEN_ID (WorkosCursorSessionToken prefix when set)
+    CURSOR_REFRESH_TOKEN or TANKEN_CURSOR_REFRESH_TOKEN
+    CURSOR_ACCESS_TOKEN or TANKEN_CURSOR_ACCESS_TOKEN
+    CURSOR_TOKEN_ID / TANKEN_CURSOR_TOKEN_ID (WorkosCursorSessionToken prefix when set)
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ TOKENS_NAMES = ("tokens.json", "token.json")
 def _default_cursor_accounts_dir() -> Path:
     xdg = os.environ.get("XDG_STATE_HOME", "").strip()
     base = Path(xdg) if xdg else Path.home() / ".local" / "state"
-    return base / "yapcap" / "cursor-accounts"
+    return base / "tanken" / "cursor-accounts"
 
 
 def _pick_tokens_file(
@@ -224,7 +224,7 @@ def main() -> int:
         "--cursor-accounts-dir",
         type=Path,
         default=default_accounts,
-        help=f"YapCap cursor-accounts root (default: {default_accounts})",
+        help=f"Tanken cursor-accounts root (default: {default_accounts})",
     )
     p.add_argument(
         "--tokens-file",
@@ -241,7 +241,7 @@ def main() -> int:
     p.add_argument(
         "--no-local-state",
         action="store_true",
-        help="Do not load YapCap state; credentials from environment only",
+        help="Do not load Tanken state; credentials from environment only",
     )
     p.add_argument(
         "--skip-refresh",
@@ -279,9 +279,9 @@ def main() -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
 
-    refresh = _env("CURSOR_REFRESH_TOKEN", "YAPCAP_CURSOR_REFRESH_TOKEN") or refresh
-    access = _env("CURSOR_ACCESS_TOKEN", "YAPCAP_CURSOR_ACCESS_TOKEN") or access
-    token_id = _env("CURSOR_TOKEN_ID", "YAPCAP_CURSOR_TOKEN_ID") or token_id
+    refresh = _env("CURSOR_REFRESH_TOKEN", "TANKEN_CURSOR_REFRESH_TOKEN") or refresh
+    access = _env("CURSOR_ACCESS_TOKEN", "TANKEN_CURSOR_ACCESS_TOKEN") or access
+    token_id = _env("CURSOR_TOKEN_ID", "TANKEN_CURSOR_TOKEN_ID") or token_id
 
     rec: dict[str, Any] | None = None
 
@@ -289,8 +289,8 @@ def main() -> int:
         if not args.skip_refresh:
             if not refresh:
                 print(
-                    "error: no refresh_token (use YapCap Cursor account or set "
-                    "CURSOR_REFRESH_TOKEN / YAPCAP_CURSOR_REFRESH_TOKEN; "
+                    "error: no refresh_token (use Tanken Cursor account or set "
+                    "CURSOR_REFRESH_TOKEN / TANKEN_CURSOR_REFRESH_TOKEN; "
                     "or pass --skip-refresh with access token)",
                     file=sys.stderr,
                 )

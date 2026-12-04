@@ -22,8 +22,8 @@ Auth flow:
 
 Token cache:
   After --login, the long-lived gho_... GitHub OAuth token is cached at
-  ~/.cache/yapcap/copilot-probe-gh-token.json (outside the repo). Subsequent
-  probe runs read it from there. Override with $YAPCAP_COPILOT_GH_TOKEN
+  ~/.cache/tanken/copilot-probe-gh-token.json (outside the repo). Subsequent
+  probe runs read it from there. Override with $TANKEN_COPILOT_GH_TOKEN
   or $COPILOT_GH_TOKEN.
 
 Usage:
@@ -77,7 +77,7 @@ INVALID_TOKEN_PLACEHOLDER = "gho_INVALID_PROBE_FORCED_INVALID_TOKEN_FOR_ERROR_CA
 
 def _cache_path() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
-    return Path(base) / "yapcap" / "copilot-probe-gh-token.json"
+    return Path(base) / "tanken" / "copilot-probe-gh-token.json"
 
 
 def _iso_now() -> str:
@@ -249,7 +249,7 @@ def _store_cached_token(token: str) -> Path:
 
 
 def _resolve_token(args: argparse.Namespace) -> str | None:
-    env = os.environ.get("YAPCAP_COPILOT_GH_TOKEN") or os.environ.get("COPILOT_GH_TOKEN")
+    env = os.environ.get("TANKEN_COPILOT_GH_TOKEN") or os.environ.get("COPILOT_GH_TOKEN")
     if env:
         return env.strip()
     if not args.no_local_state:
@@ -367,7 +367,7 @@ def main() -> int:
     if not token:
         print(
             "error: no GitHub OAuth token (run with --login, or set "
-            "YAPCAP_COPILOT_GH_TOKEN / COPILOT_GH_TOKEN)",
+            "TANKEN_COPILOT_GH_TOKEN / COPILOT_GH_TOKEN)",
             file=sys.stderr,
         )
         return 1

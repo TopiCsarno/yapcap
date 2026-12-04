@@ -1,26 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.TopiCsarno.YapCap</id>
+  <id>io.github.Ashex.Tanken</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MPL-2.0</project_license>
   <project_group>COSMIC</project_group>
-  <developer id="io.github.topicsarno">
-    <name>Tamás Csarnó</name>
+  <developer id="io.github.ashex">
+    <name>Evelyn</name>
   </developer>
-  <developer_name>Tamás Csarnó</developer_name>
-  <name>YapCap</name>
+  <name>Tanken</name>
   <summary>COSMIC panel applet for AI coding usage tracking</summary>
   <summary xml:lang="pl">Aplet dla panelu COSMIC do śledzenia zużycia AI do kodowania</summary>
   <description>
-    <p>YapCap is a native COSMIC panel applet that tracks your AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, and Grok right from the panel. Add accounts once and YapCap fetches usage directly from provider APIs. No telemetry, no cloud sync, no separate service account required.</p>
-    <p xml:lang="pl">YapCap jest natywnym apletem dla panelu COSMIC który śledzi zużycie AI do kodowania przy pomocy Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go i Grok prosto z panelu. Dodaj konta raz i YapCap sprawdza zużycie bezpośrednio przez API usługodawcy. Bez telemetrii, bez synchronizacji z chmurą, bez wymagania osobnych kont do obsługi.</p>
-    <p>Use the popup to compare multiple accounts, see which CLI account is active, switch panel styles, and follow your COSMIC light, dark, and accent color settings.</p>
-    <p xml:lang="pl">Użyj wyskakującego okna by porównać wiele kont, zobaczyć które konto jest aktywne w CLI, zmień styl paneli i dostosowuje się do twoich preferencji wyglądu z Ustawień COSMIC.</p>
+    <p>Tanken is a native COSMIC panel applet that tracks your AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, OpenRouter, and Grok right from the panel. Add accounts once and Tanken fetches usage directly from provider APIs. No telemetry, no cloud sync, no separate service account required.</p>
+    <p xml:lang="pl">Tanken jest natywnym apletem dla panelu COSMIC który śledzi zużycie AI do kodowania przy pomocy Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, OpenRouter i Grok prosto z panelu. Dodaj konta raz i Tanken sprawdza zużycie bezpośrednio przez API usługodawcy. Bez telemetrii, bez synchronizacji z chmurą, bez wymagania osobnych kont do obsługi.</p>
+    <p>Use the popup to compare multiple accounts, see which CLI account is active, switch panel styles, and follow your COSMIC light, dark, and accent color settings. Codex accounts show available banked resets and an explicit confirmation before redeeming one.</p>
+    <p xml:lang="pl">Użyj wyskakującego okna by porównać wiele kont, zobaczyć które konto jest aktywne w CLI, zmień styl paneli i dostosowuje się do twoich preferencji wyglądu z Ustawień COSMIC. Konta Codex pokazują dostępne zapisane resety limitów; użycie jednego wymaga wyraźnego potwierdzenia.</p>
     <p>Main features:</p>
     <p xml:lang="pl">Główne funkcje:</p>
     <ul>
       <li>Codex usage tracking and credits</li>
       <li xml:lang="pl">Śledzenie zużycia i kredytu z Codexie</li>
+      <li>Codex banked reset availability, desktop alerts, and confirmed manual redemption</li>
+      <li xml:lang="pl">Dostępność zapisanych resetów Codex, powiadomienia i ręczne użycie po potwierdzeniu</li>
       <li>Claude usage tracking and extra usage meter</li>
       <li xml:lang="pl">Śledzenie zużycia Claude i licznik dodatkowego użycia</li>
       <li>Cursor usage tracking: Total, Auto + Composer, and API</li>
@@ -35,14 +36,20 @@
       <li xml:lang="pl">Śledzenie zużycia Z.AI Coding Plan przy użyciu klucza API, z limitami pięciogodzinnymi, tygodniowymi i opcjonalnymi limitami MCP</li>
       <li>OpenCode Go API-key usage tracking with 5 Hour, Weekly, and Monthly windows</li>
       <li xml:lang="pl">Śledzenie zużycia OpenCode Go klucza API z oknami 5-godzinnymi, Tygodniowymi i Miesięcznymi</li>
+      <li>OpenRouter API-key credit balance and usage tracking</li>
+      <li xml:lang="pl">Śledzenie kredytów i zużycia OpenRouter za pomocą klucza API</li>
       <li>GitHub Copilot usage tracking: Free and paid quota shapes</li>
       <li xml:lang="pl">Śledzenie zużycia GitHub Copilot: Darmowe i płatne kształtowanie limitów </li>
+      <li>Command Code usage tracking with browser sign-in, API-key accounts, explicit CLI credential import, five-hour and weekly quotas, and extra credits</li>
+      <li xml:lang="pl">Śledzenie zużycia Command Code z logowaniem przez przeglądarkę, kontami z kluczem API, importem danych uwierzytelniających z CLI na żądanie, limitami pięciogodzinnymi i tygodniowymi oraz dodatkowymi kredytami</li>
       <li>Grok subscription usage tracking with browser sign-in, explicit CLI credential import, and available prepaid credits</li>
       <li xml:lang="pl">Śledzenie zużycia subskrypcji Grok z logowaniem przez przeglądarkę, importem danych uwierzytelniających z CLI na żądanie i saldem przedpłaconych kredytów</li>
-      <li>Optional one-time API-key prefill for Minimax, Z.AI Coding Plan, Kimi for Coding, and OpenCode Go from OpenCode's local auth file</li>
-      <li xml:lang="pl">Opcjonalne jednorazowe wstępne wypełnienie klucza API dla Minimax, Z.AI Coding Plan, Kimi for Coding i OpenCode Go z lokalnego pliku uwierzytelnienia OpenCode'a</li>
+      <li>Optional one-time API-key prefill for Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, and OpenRouter from OpenCode's local auth file</li>
+      <li xml:lang="pl">Opcjonalne jednorazowe wstępne wypełnienie klucza API dla Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go i OpenRouter z lokalnego pliku uwierzytelnienia OpenCode'a</li>
       <li>Multiple accounts per provider</li>
       <li xml:lang="pl">Wiele kont dla każdego usługodawcy</li>
+      <li>Optional simultaneous display of all providers and all accounts, with amount and panel text size controls</li>
+      <li xml:lang="pl">Opcjonalny jednoczesny widok wszystkich dostawców i kont oraz ustawienia wartości i rozmiaru tekstu</li>
       <li>Active account badge</li>
       <li xml:lang="pl">Plakietki z aktywnym kontem</li>
       <li>COSMIC theme integration</li>
@@ -51,96 +58,96 @@
   </description>
   <screenshots>
     <screenshot type="default">
-      <caption>YapCap panel applet with multi-account Codex quota details</caption>
-      <caption xml:lang="pl">Aplet na panel YapCap i szczegóły limitów wielu kont na Codexie</caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-hero.png</image>
+      <caption>Tanken panel applet with multi-account Codex quota details</caption>
+      <caption xml:lang="pl">Aplet na panel Tanken i szczegóły limitów wielu kont na Codexie</caption>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-hero.png</image>
     </screenshot>
     <screenshot>
       <caption>Codex usage, reset times, and credit balance</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-codex.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-codex.png</image>
     </screenshot>
     <screenshot>
       <caption>Claude Code usage with extra usage tracking</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-claude.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-claude.png</image>
     </screenshot>
     <screenshot>
       <caption>Cursor usage across Total, Auto + Composer, and API quotas</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-cursor.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-cursor.png</image>
     </screenshot>
     <screenshot>
       <caption>Antigravity usage with grouped Gemini and Claude/GPT model quotas</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-antigravity.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-antigravity.png</image>
     </screenshot>
     <screenshot>
       <caption>Gemini usage across Pro, Flash, and Lite quota bars</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-gemini.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-gemini.png</image>
     </screenshot>
     <screenshot>
       <caption>GitHub Copilot usage for chat and completions</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-copilot.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-copilot.png</image>
     </screenshot>
     <screenshot>
       <caption>Minimax API key usage tracking</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-minimax.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-minimax.png</image>
     </screenshot>
     <screenshot>
       <caption>Kimi for Coding weekly and rate-limit usage</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-kimi.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-kimi.png</image>
     </screenshot>
     <screenshot>
       <caption>OpenCode Go usage across 5-hour, weekly, and monthly quotas</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-opencode-go.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-zoom-opencode-go.png</image>
     </screenshot>
     <screenshot>
-      <caption>YapCap general settings</caption>
+      <caption>Tanken general settings</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-settings.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-settings.png</image>
     </screenshot>
     <screenshot>
-      <caption>YapCap provider account settings</caption>
+      <caption>Tanken provider account settings</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-accounts.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-accounts.png</image>
     </screenshot>
     <screenshot>
       <caption>Dark theme with orange accent</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-dark-orange.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-dark-orange.png</image>
     </screenshot>
     <screenshot>
       <caption>Dark theme with blue accent</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-dark-blue.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-dark-blue.png</image>
     </screenshot>
     <screenshot>
       <caption>Light theme with blue accent</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-light-blue.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-light-blue.png</image>
     </screenshot>
     <screenshot>
       <caption>Light theme with red accent</caption>
       <caption xml:lang="pl"></caption>
-      <image>https://github.com/TopiCsarno/yapcap/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-light-red.png</image>
+      <image>https://github.com/Ashex/tanken/raw/9f40647fd60db17bfb52dd9ef58019787453c000/resources/screenshots/screenshot-theme-light-red.png</image>
     </screenshot>
   </screenshots>
   <icon type="remote" width="64" height="64" scale="1">
-    https://github.com/TopiCsarno/yapcap/raw/main/resources/icon.svg
+    https://github.com/Ashex/tanken/raw/main/resources/tanken.svg
   </icon>
-  <url type="homepage">https://github.com/TopiCsarno/yapcap</url>
-  <url type="bugtracker">https://github.com/TopiCsarno/yapcap/issues</url>
-  <url type="vcs-browser">https://github.com/TopiCsarno/yapcap</url>
-  <launchable type="desktop-id">io.github.TopiCsarno.YapCap.desktop</launchable>
+  <url type="homepage">https://github.com/Ashex/tanken</url>
+  <url type="bugtracker">https://github.com/Ashex/tanken/issues</url>
+  <url type="vcs-browser">https://github.com/Ashex/tanken</url>
+  <launchable type="desktop-id">io.github.Ashex.Tanken.desktop</launchable>
   <provides>
     <id>com.system76.CosmicApplet</id>
-    <binary>yapcap</binary>
+    <binary>tanken</binary>
   </provides>
   <requires>
     <display_length compare="ge">360</display_length>
@@ -168,6 +175,7 @@
     <keyword>Minimax</keyword>
     <keyword>OpenCode Go</keyword>
     <keyword>Z.AI Coding Plan</keyword>
+    <keyword>Command Code</keyword>
     <keyword>Grok</keyword>
     <keyword>Panel</keyword>
     <keyword>Applet</keyword>
@@ -187,11 +195,20 @@
     <keyword xml:lang="pl">Minimax</keyword>
     <keyword xml:lang="pl">OpenCode</keyword>
     <keyword xml:lang="pl">Z.AI Coding Plan</keyword>
+    <keyword xml:lang="pl">Command Code</keyword>
     <keyword xml:lang="pl">Grok</keyword>
     <keyword xml:lang="pl">Panel</keyword>
     <keyword xml:lang="pl">Aplet</keyword>
   </keywords>
   <releases>
+    <release type="stable" version="1.0.0" date="2026-12-04">
+      <description>
+        <p>Renames YapCap to Tanken with a new logo, and migrates existing YapCap accounts and settings on first start.</p>
+        <p>Adds Synthetic, Command Code, and OpenRouter providers, a Moonshot balance fallback for Kimi, and Antigravity Pro tier detection.</p>
+        <p>Shows every enabled provider in the panel by default, with a per-provider panel toggle and extra-account cells.</p>
+        <p>Adds high-contrast usage meters, brand-color or monochrome provider icons, and quota-group pinning.</p>
+      </description>
+    </release>
     <release type="stable" version="0.6.0" date="2026-09-03">
       <description>
         <p>Adds Google Antigravity as a provider with Google OAuth login and grouped usage windows.</p>

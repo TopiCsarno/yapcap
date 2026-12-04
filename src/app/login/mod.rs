@@ -2,16 +2,17 @@ mod flows;
 mod legacy;
 
 pub(crate) use flows::{
-    AntigravityLoginFlow, ClaudeLoginFlow, CodexLoginFlow, CopilotLoginFlow, GeminiLoginFlow,
-    GrokLoginFlow, KimiLoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow, ZaiLoginFlow,
+    AntigravityLoginFlow, ClaudeLoginFlow, CodexLoginFlow, CommandCodeLoginFlow, CopilotLoginFlow,
+    GeminiLoginFlow, GrokLoginFlow, KimiLoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow,
+    OpenRouterLoginFlow, SyntheticLoginFlow, ZaiLoginFlow,
 };
 
 use super::{
     AntigravityLoginEvent, AppModel, ClaudeLoginEvent, CodexLoginEvent, Config, CopilotLoginEvent,
     GeminiLoginEvent, GrokLoginEvent, Handle, KimiLoginEvent, Message, MinimaxLoginEvent,
-    OpenCodeGoLoginEvent, ProviderId, Task, runtime,
+    OpenCodeGoLoginEvent, OpenRouterLoginEvent, ProviderId, SyntheticLoginEvent, Task, runtime,
 };
-use crate::shared_state::RefreshRequestReason;
+use crate::providers::registry;
 
 pub(crate) trait LoginFlow: Sized {
     type State: Clone;
@@ -122,6 +123,17 @@ fn begin_login<F: LoginFlow>(
     task
 }
 
+fn write_login_config(
+    app: &mut AppModel,
+    provider: ProviderId,
+    apply: impl FnOnce(&mut Config),
+) -> bool {
+    app.write_config(|new_config| {
+        apply(new_config);
+        registry::sync_panel_ids_with_discoveries(new_config, provider);
+    })
+}
+
 fn apply_login_success(
     app: &mut AppModel,
     provider: ProviderId,
@@ -136,11 +148,18 @@ fn apply_login_success(
         account_id,
         "login flow succeeded"
     );
-    let _ = app.write_config(|new_config| apply(new_config));
+    if !write_login_config(app, provider, apply) {
+        tracing::warn!(
+            process_id = %app.process_info.id,
+            provider = provider.label(),
+            flow_id,
+            "login result was not persisted to config"
+        );
+    }
     runtime::reconcile_provider(&app.config, &app.detection, &mut app.state, provider);
     runtime::mark_account_reauthenticated(&mut app.state, provider, &account_id);
     app.sync_panel_suggested_bounds();
-    app.request_provider_refresh(provider, RefreshRequestReason::AccountAction)
+    app.request_provider_refresh_after_reauth(provider, account_id)
 }
 
 pub(super) fn apply_login_success_checked(
@@ -150,7 +169,7 @@ pub(super) fn apply_login_success_checked(
     account_id: String,
     apply: impl FnOnce(&mut Config),
 ) -> Result<Task<Message>, ()> {
-    if !app.write_config(|new_config| apply(new_config)) {
+    if !write_login_config(app, provider, apply) {
         return Err(());
     }
     tracing::info!(
@@ -163,7 +182,7 @@ pub(super) fn apply_login_success_checked(
     runtime::reconcile_provider(&app.config, &app.detection, &mut app.state, provider);
     runtime::mark_account_reauthenticated(&mut app.state, provider, &account_id);
     app.sync_panel_suggested_bounds();
-    Ok(app.request_provider_refresh(provider, RefreshRequestReason::AccountAction))
+    Ok(app.request_provider_refresh_after_reauth(provider, account_id))
 }
 
 fn log_login_failed(process_id: &str, provider: ProviderId, flow_id: &str, error: &str) {
@@ -241,11 +260,14 @@ pub(crate) enum LoginEventKind {
     Gemini(GeminiLoginEvent),
     Copilot(CopilotLoginEvent),
     Kimi(KimiLoginEvent),
+    Synthetic(SyntheticLoginEvent),
     Minimax(MinimaxLoginEvent),
     Antigravity(AntigravityLoginEvent),
     OpenCodeGo(OpenCodeGoLoginEvent),
     Grok(GrokLoginEvent),
+    OpenRouter(OpenRouterLoginEvent),
     Zai(crate::providers::zai::login::ZaiLoginEvent),
+    CommandCode(crate::providers::command_code::login::CommandCodeLoginEvent),
 }
 
 #[cfg(test)]

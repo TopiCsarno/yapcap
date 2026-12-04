@@ -7,19 +7,45 @@ use cosmic::cosmic_config::{
 };
 use dirs::{cache_dir, state_dir};
 use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+#[cfg(test)]
+mod command_code_tests;
+mod panel_accounts;
 mod watch_update;
 
-pub const APP_ID: &str = "io.github.TopiCsarno.YapCap";
+pub use panel_accounts::{dedupe_account_ids, migrate_panel_account_flags};
+
+pub const APP_ID: &str = "io.github.Ashex.Tanken";
+pub const DEMO_APP_ID: &str = "io.github.Ashex.Tanken.Demo";
+
+#[must_use]
+pub fn app_id() -> &'static str {
+    if crate::demo_env::is_active() {
+        DEMO_APP_ID
+    } else {
+        APP_ID
+    }
+}
 
 #[derive(Debug, Clone, CosmicConfigEntry, Serialize, Deserialize, Eq, PartialEq)]
-#[version = 600]
+#[version = 700]
 pub struct Config {
     pub refresh_interval_seconds: u64,
     pub reset_time_format: ResetTimeFormat,
     pub usage_amount_format: UsageAmountFormat,
     pub panel_icon_style: PanelIconStyle,
+    #[serde(default)]
+    pub pinned_quota_groups: BTreeMap<ProviderId, String>,
+    #[serde(default)]
+    pub panel_value_display: PanelValueDisplay,
+    #[serde(default = "default_panel_font_size")]
+    pub panel_font_size: u16,
+    #[serde(default)]
+    pub provider_icon_style: ProviderIconStyle,
+    #[serde(default)]
+    pub panel_hidden_providers: BTreeSet<ProviderId>,
     #[serde(default = "default_selected_provider")]
     pub selected_provider: ProviderId,
     #[serde(default = "default_provider_visibility_mode")]
@@ -46,44 +72,90 @@ pub struct Config {
     pub opencode_go_enablement: ProviderEnablement,
     #[serde(default)]
     pub grok_enablement: ProviderEnablement,
+    #[serde(default)]
+    pub synthetic_enablement: ProviderEnablement,
+    #[serde(default)]
+    pub command_code_enablement: ProviderEnablement,
+    #[serde(default)]
+    pub openrouter_enablement: ProviderEnablement,
     pub selected_codex_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_codex_account_ids: Vec<String>,
     pub codex_managed_accounts: Vec<ManagedCodexAccountConfig>,
     pub selected_claude_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_claude_account_ids: Vec<String>,
     pub claude_managed_accounts: Vec<ManagedClaudeAccountConfig>,
     pub selected_cursor_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_cursor_account_ids: Vec<String>,
     pub cursor_managed_accounts: Vec<ManagedCursorAccountConfig>,
     #[serde(default)]
     pub selected_gemini_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_gemini_account_ids: Vec<String>,
     #[serde(default)]
     pub gemini_managed_accounts: Vec<ManagedGeminiAccountConfig>,
     #[serde(default)]
     pub selected_copilot_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_copilot_account_ids: Vec<String>,
+    #[serde(default)]
     pub copilot_managed_accounts: Vec<ManagedCopilotAccountConfig>,
     #[serde(default)]
     pub selected_minimax_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_minimax_account_ids: Vec<String>,
     #[serde(default)]
     pub minimax_managed_accounts: Vec<ManagedMinimaxAccountConfig>,
     #[serde(default)]
     pub selected_zai_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_zai_account_ids: Vec<String>,
+    #[serde(default)]
     pub zai_managed_accounts: Vec<ManagedZaiAccountConfig>,
     #[serde(default)]
     pub selected_kimi_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_kimi_account_ids: Vec<String>,
     #[serde(default)]
     pub kimi_managed_accounts: Vec<ManagedKimiAccountConfig>,
     #[serde(default)]
     pub selected_antigravity_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_antigravity_account_ids: Vec<String>,
+    #[serde(default)]
     pub antigravity_managed_accounts: Vec<ManagedAntigravityAccountConfig>,
     #[serde(default)]
     pub selected_opencode_go_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_opencode_go_account_ids: Vec<String>,
     #[serde(default)]
     pub opencode_go_managed_accounts: Vec<ManagedOpenCodeGoAccountConfig>,
     #[serde(default)]
     pub selected_grok_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_grok_account_ids: Vec<String>,
+    #[serde(default)]
     pub grok_managed_accounts: Vec<ManagedGrokAccountConfig>,
+    #[serde(default)]
+    pub selected_synthetic_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_synthetic_account_ids: Vec<String>,
+    #[serde(default)]
+    pub synthetic_managed_accounts: Vec<ManagedSyntheticAccountConfig>,
+    #[serde(default)]
+    pub selected_command_code_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_command_code_account_ids: Vec<String>,
+    #[serde(default)]
+    pub command_code_managed_accounts: Vec<ManagedCommandCodeAccountConfig>,
+    #[serde(default)]
+    pub selected_openrouter_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_openrouter_account_ids: Vec<String>,
+    #[serde(default)]
+    pub openrouter_managed_accounts: Vec<ManagedOpenRouterAccountConfig>,
     pub log_level: String,
 }
 
@@ -94,6 +166,11 @@ impl Default for Config {
             reset_time_format: ResetTimeFormat::Relative,
             usage_amount_format: UsageAmountFormat::Used,
             panel_icon_style: PanelIconStyle::LogoAndBars,
+            pinned_quota_groups: BTreeMap::new(),
+            panel_value_display: PanelValueDisplay::default(),
+            panel_font_size: default_panel_font_size(),
+            provider_icon_style: ProviderIconStyle::default(),
+            panel_hidden_providers: BTreeSet::new(),
             selected_provider: ProviderId::Codex,
             provider_visibility_mode: ProviderVisibilityMode::UserManaged,
             codex_enablement: ProviderEnablement::Auto,
@@ -107,28 +184,51 @@ impl Default for Config {
             antigravity_enablement: ProviderEnablement::Auto,
             opencode_go_enablement: ProviderEnablement::Auto,
             grok_enablement: ProviderEnablement::Auto,
+            synthetic_enablement: ProviderEnablement::Auto,
+            command_code_enablement: ProviderEnablement::Auto,
+            openrouter_enablement: ProviderEnablement::Auto,
             selected_codex_account_ids: Vec::new(),
+            panel_codex_account_ids: Vec::new(),
             codex_managed_accounts: Vec::new(),
             selected_claude_account_ids: Vec::new(),
+            panel_claude_account_ids: Vec::new(),
             claude_managed_accounts: Vec::new(),
             selected_cursor_account_ids: Vec::new(),
+            panel_cursor_account_ids: Vec::new(),
             cursor_managed_accounts: Vec::new(),
             selected_gemini_account_ids: Vec::new(),
+            panel_gemini_account_ids: Vec::new(),
             gemini_managed_accounts: Vec::new(),
             selected_copilot_account_ids: Vec::new(),
+            panel_copilot_account_ids: Vec::new(),
             copilot_managed_accounts: Vec::new(),
             selected_minimax_account_ids: Vec::new(),
+            panel_minimax_account_ids: Vec::new(),
             minimax_managed_accounts: Vec::new(),
             selected_zai_account_ids: Vec::new(),
+            panel_zai_account_ids: Vec::new(),
             zai_managed_accounts: Vec::new(),
             selected_kimi_account_ids: Vec::new(),
+            panel_kimi_account_ids: Vec::new(),
             kimi_managed_accounts: Vec::new(),
             selected_antigravity_account_ids: Vec::new(),
+            panel_antigravity_account_ids: Vec::new(),
             antigravity_managed_accounts: Vec::new(),
             selected_opencode_go_account_ids: Vec::new(),
+            panel_opencode_go_account_ids: Vec::new(),
             opencode_go_managed_accounts: Vec::new(),
             selected_grok_account_ids: Vec::new(),
+            panel_grok_account_ids: Vec::new(),
             grok_managed_accounts: Vec::new(),
+            selected_synthetic_account_ids: Vec::new(),
+            panel_synthetic_account_ids: Vec::new(),
+            synthetic_managed_accounts: Vec::new(),
+            selected_command_code_account_ids: Vec::new(),
+            panel_command_code_account_ids: Vec::new(),
+            command_code_managed_accounts: Vec::new(),
+            selected_openrouter_account_ids: Vec::new(),
+            panel_openrouter_account_ids: Vec::new(),
+            openrouter_managed_accounts: Vec::new(),
             log_level: "info".to_string(),
         }
     }
@@ -142,11 +242,41 @@ fn default_selected_provider() -> ProviderId {
     ProviderId::Codex
 }
 
+pub const PANEL_FONT_SIZE_MIN: u16 = 8;
+pub const PANEL_FONT_SIZE_MAX: u16 = 24;
+
+#[must_use]
+pub fn default_panel_font_size() -> u16 {
+    13
+}
+
 fn default_gemini_enablement() -> ProviderEnablement {
     ProviderEnablement::Disabled
 }
 
 impl Config {
+    #[must_use]
+    pub fn pinned_quota_group(&self, provider: ProviderId) -> Option<&str> {
+        self.pinned_quota_groups
+            .get(&provider)
+            .map(String::as_str)
+            .filter(|group| !group.trim().is_empty())
+    }
+
+    pub fn toggle_pinned_quota_group(&mut self, provider: ProviderId, group: &str) {
+        if self.pinned_quota_group(provider) == Some(group) {
+            self.pinned_quota_groups.remove(&provider);
+        } else {
+            self.pinned_quota_groups.insert(provider, group.to_string());
+        }
+    }
+
+    #[must_use]
+    pub fn effective_panel_font_size(&self) -> u16 {
+        self.panel_font_size
+            .clamp(PANEL_FONT_SIZE_MIN, PANEL_FONT_SIZE_MAX)
+    }
+
     #[must_use]
     pub fn provider_enablement(&self, provider: ProviderId) -> ProviderEnablement {
         match provider {
@@ -161,6 +291,9 @@ impl Config {
             ProviderId::Antigravity => self.antigravity_enablement,
             ProviderId::OpenCodeGo => self.opencode_go_enablement,
             ProviderId::Grok => self.grok_enablement,
+            ProviderId::Synthetic => self.synthetic_enablement,
+            ProviderId::CommandCode => self.command_code_enablement,
+            ProviderId::OpenRouter => self.openrouter_enablement,
         }
     }
 
@@ -178,6 +311,9 @@ impl Config {
             ProviderId::Antigravity => &self.selected_antigravity_account_ids,
             ProviderId::OpenCodeGo => &self.selected_opencode_go_account_ids,
             ProviderId::Grok => &self.selected_grok_account_ids,
+            ProviderId::Synthetic => &self.selected_synthetic_account_ids,
+            ProviderId::CommandCode => &self.selected_command_code_account_ids,
+            ProviderId::OpenRouter => &self.selected_openrouter_account_ids,
         }
     }
 
@@ -194,6 +330,9 @@ impl Config {
             ProviderId::Antigravity => &mut self.selected_antigravity_account_ids,
             ProviderId::OpenCodeGo => &mut self.selected_opencode_go_account_ids,
             ProviderId::Grok => &mut self.selected_grok_account_ids,
+            ProviderId::Synthetic => &mut self.selected_synthetic_account_ids,
+            ProviderId::CommandCode => &mut self.selected_command_code_account_ids,
+            ProviderId::OpenRouter => &mut self.selected_openrouter_account_ids,
         }
     }
 
@@ -246,9 +385,12 @@ fn provider_enabled_key(provider: ProviderId) -> &'static str {
         ProviderId::Minimax => "minimax_enabled",
         ProviderId::Zai => "zai_enabled",
         ProviderId::Kimi => "kimi_enabled",
+        ProviderId::Synthetic => "synthetic_enabled",
         ProviderId::Antigravity => "antigravity_enabled",
         ProviderId::OpenCodeGo => "opencode_go_enabled",
         ProviderId::Grok => "grok_enabled",
+        ProviderId::CommandCode => "command_code_enabled",
+        ProviderId::OpenRouter => "openrouter_enabled",
     }
 }
 
@@ -262,9 +404,12 @@ fn provider_enablement_key(provider: ProviderId) -> &'static str {
         ProviderId::Minimax => "minimax_enablement",
         ProviderId::Zai => "zai_enablement",
         ProviderId::Kimi => "kimi_enablement",
+        ProviderId::Synthetic => "synthetic_enablement",
         ProviderId::Antigravity => "antigravity_enablement",
         ProviderId::OpenCodeGo => "opencode_go_enablement",
         ProviderId::Grok => "grok_enablement",
+        ProviderId::CommandCode => "command_code_enablement",
+        ProviderId::OpenRouter => "openrouter_enablement",
     }
 }
 
@@ -278,9 +423,12 @@ fn provider_enablement_mut(config: &mut Config, provider: ProviderId) -> &mut Pr
         ProviderId::Minimax => &mut config.minimax_enablement,
         ProviderId::Zai => &mut config.zai_enablement,
         ProviderId::Kimi => &mut config.kimi_enablement,
+        ProviderId::Synthetic => &mut config.synthetic_enablement,
         ProviderId::Antigravity => &mut config.antigravity_enablement,
         ProviderId::OpenCodeGo => &mut config.opencode_go_enablement,
         ProviderId::Grok => &mut config.grok_enablement,
+        ProviderId::CommandCode => &mut config.command_code_enablement,
+        ProviderId::OpenRouter => &mut config.openrouter_enablement,
     }
 }
 
@@ -301,6 +449,23 @@ pub enum ProviderEnablement {
     Auto,
     Enabled,
     Disabled,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelValueDisplay {
+    #[default]
+    Percent,
+    Amount,
+    Both,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderIconStyle {
+    #[default]
+    Color,
+    Monochrome,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -442,7 +607,38 @@ pub struct ManagedKimiAccountConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ManagedSyntheticAccountConfig {
+    pub id: String,
+    pub label: String,
+    pub api_key_source: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub last_authenticated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ManagedOpenCodeGoAccountConfig {
+    pub id: String,
+    pub label: String,
+    pub api_key_source: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub last_authenticated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ManagedCommandCodeAccountConfig {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub provider_account_id: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub last_authenticated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ManagedOpenRouterAccountConfig {
     pub id: String,
     pub label: String,
     pub api_key_source: String,
@@ -495,8 +691,11 @@ pub struct AppPaths {
     pub kimi_accounts_dir: PathBuf,
     pub antigravity_accounts_dir: PathBuf,
     pub opencode_go_accounts_dir: PathBuf,
+    pub command_code_accounts_dir: PathBuf,
+    pub openrouter_accounts_dir: PathBuf,
     #[allow(dead_code)]
     pub grok_accounts_dir: PathBuf,
+    pub synthetic_accounts_dir: PathBuf,
     pub log_dir: PathBuf,
 }
 
@@ -516,6 +715,23 @@ pub fn cosmic_config_context(
     cosmic_config::Config::with_custom_path(app_id, version, test_config_root())
 }
 
+#[must_use]
+pub fn load_fresh_config(app_id: &str) -> Option<Config> {
+    let ctx = cosmic_config_context(app_id, Config::VERSION).ok()?;
+    match Config::get_entry(&ctx) {
+        Ok(config) => Some(config),
+        Err((errors, config)) => {
+            let failed = errors.iter().filter(|error| error.is_err()).count();
+            if failed == 0 {
+                Some(config)
+            } else {
+                tracing::warn!(failed, "config entries failed to load");
+                None
+            }
+        }
+    }
+}
+
 pub fn write_changed_config_entries(
     context: &cosmic_config::Config,
     old: &Config,
@@ -527,6 +743,11 @@ pub fn write_changed_config_entries(
         reset_time_format,
         usage_amount_format,
         panel_icon_style,
+        pinned_quota_groups,
+        panel_value_display,
+        panel_font_size,
+        provider_icon_style,
+        panel_hidden_providers,
         selected_provider,
         provider_visibility_mode,
         codex_enablement,
@@ -539,29 +760,52 @@ pub fn write_changed_config_entries(
         kimi_enablement,
         antigravity_enablement,
         opencode_go_enablement,
+        openrouter_enablement,
         selected_codex_account_ids,
+        panel_codex_account_ids,
         codex_managed_accounts,
         selected_claude_account_ids,
+        panel_claude_account_ids,
         claude_managed_accounts,
         selected_cursor_account_ids,
+        panel_cursor_account_ids,
         cursor_managed_accounts,
         selected_gemini_account_ids,
+        panel_gemini_account_ids,
         gemini_managed_accounts,
         selected_copilot_account_ids,
+        panel_copilot_account_ids,
         copilot_managed_accounts,
         selected_minimax_account_ids,
+        panel_minimax_account_ids,
         minimax_managed_accounts,
         selected_zai_account_ids,
+        panel_zai_account_ids,
         zai_managed_accounts,
         selected_kimi_account_ids,
+        panel_kimi_account_ids,
         kimi_managed_accounts,
         selected_antigravity_account_ids,
+        panel_antigravity_account_ids,
         antigravity_managed_accounts,
         selected_opencode_go_account_ids,
+        panel_opencode_go_account_ids,
         opencode_go_managed_accounts,
         grok_enablement,
+        synthetic_enablement,
         selected_grok_account_ids,
+        panel_grok_account_ids,
         grok_managed_accounts,
+        selected_synthetic_account_ids,
+        panel_synthetic_account_ids,
+        synthetic_managed_accounts,
+        command_code_enablement,
+        selected_command_code_account_ids,
+        panel_command_code_account_ids,
+        command_code_managed_accounts,
+        selected_openrouter_account_ids,
+        panel_openrouter_account_ids,
+        openrouter_managed_accounts,
         log_level,
     } = new;
 
@@ -577,6 +821,11 @@ pub fn write_changed_config_entries(
     set_changed!(reset_time_format);
     set_changed!(usage_amount_format);
     set_changed!(panel_icon_style);
+    set_changed!(pinned_quota_groups);
+    set_changed!(panel_value_display);
+    set_changed!(panel_font_size);
+    set_changed!(provider_icon_style);
+    set_changed!(panel_hidden_providers);
     set_changed!(selected_provider);
     set_changed!(provider_visibility_mode);
     set_changed!(codex_enablement);
@@ -590,28 +839,51 @@ pub fn write_changed_config_entries(
     set_changed!(antigravity_enablement);
     set_changed!(opencode_go_enablement);
     set_changed!(grok_enablement);
+    set_changed!(synthetic_enablement);
+    set_changed!(openrouter_enablement);
     set_changed!(selected_codex_account_ids);
+    set_changed!(panel_codex_account_ids);
     set_changed!(codex_managed_accounts);
     set_changed!(selected_claude_account_ids);
+    set_changed!(panel_claude_account_ids);
     set_changed!(claude_managed_accounts);
     set_changed!(selected_cursor_account_ids);
+    set_changed!(panel_cursor_account_ids);
     set_changed!(cursor_managed_accounts);
     set_changed!(selected_gemini_account_ids);
+    set_changed!(panel_gemini_account_ids);
     set_changed!(gemini_managed_accounts);
     set_changed!(selected_copilot_account_ids);
+    set_changed!(panel_copilot_account_ids);
     set_changed!(copilot_managed_accounts);
     set_changed!(selected_minimax_account_ids);
+    set_changed!(panel_minimax_account_ids);
     set_changed!(minimax_managed_accounts);
     set_changed!(selected_zai_account_ids);
+    set_changed!(panel_zai_account_ids);
     set_changed!(zai_managed_accounts);
     set_changed!(selected_kimi_account_ids);
+    set_changed!(panel_kimi_account_ids);
     set_changed!(kimi_managed_accounts);
     set_changed!(selected_antigravity_account_ids);
+    set_changed!(panel_antigravity_account_ids);
     set_changed!(antigravity_managed_accounts);
     set_changed!(selected_opencode_go_account_ids);
+    set_changed!(panel_opencode_go_account_ids);
     set_changed!(opencode_go_managed_accounts);
     set_changed!(selected_grok_account_ids);
+    set_changed!(panel_grok_account_ids);
     set_changed!(grok_managed_accounts);
+    set_changed!(selected_synthetic_account_ids);
+    set_changed!(panel_synthetic_account_ids);
+    set_changed!(synthetic_managed_accounts);
+    set_changed!(command_code_enablement);
+    set_changed!(selected_command_code_account_ids);
+    set_changed!(panel_command_code_account_ids);
+    set_changed!(command_code_managed_accounts);
+    set_changed!(selected_openrouter_account_ids);
+    set_changed!(panel_openrouter_account_ids);
+    set_changed!(openrouter_managed_accounts);
     set_changed!(log_level);
 
     tx.commit()
@@ -638,7 +910,35 @@ fn flatpak_var_app_subdir(segments: &[&str]) -> Option<PathBuf> {
     Some(path)
 }
 
+#[cfg(not(test))]
 fn cache_root_dir() -> PathBuf {
+    host_cache_root_dir()
+}
+
+#[cfg(test)]
+fn cache_root_dir() -> PathBuf {
+    test_scratch_root("XDG_CACHE_HOME").map_or_else(host_cache_root_dir, |root| root.join("cache"))
+}
+
+#[cfg(not(test))]
+pub(crate) fn state_parent_dir() -> PathBuf {
+    host_state_parent_dir()
+}
+
+#[cfg(test)]
+pub(crate) fn state_parent_dir() -> PathBuf {
+    test_scratch_root("XDG_STATE_HOME")
+        .map_or_else(host_state_parent_dir, |root| root.join("state"))
+}
+
+#[cfg(test)]
+fn test_scratch_root(isolated_var: &str) -> Option<PathBuf> {
+    let isolated = std::env::var_os(isolated_var)
+        .is_some_and(|value| std::path::Path::new(&value).starts_with(std::env::temp_dir()));
+    (!isolated).then(test_config_root)
+}
+
+fn host_cache_root_dir() -> PathBuf {
     if std::env::var_os("FLATPAK_ID").is_some() {
         flatpak_var_app_subdir(&["cache"])
             .or_else(cache_dir)
@@ -648,7 +948,7 @@ fn cache_root_dir() -> PathBuf {
     }
 }
 
-fn state_parent_dir() -> PathBuf {
+fn host_state_parent_dir() -> PathBuf {
     if std::env::var_os("FLATPAK_ID").is_some() {
         flatpak_var_app_subdir(&["data"])
             .or_else(state_dir)
@@ -736,8 +1036,8 @@ pub fn managed_grok_account_dir(account_id: &str) -> PathBuf {
 pub fn paths() -> AppPaths {
     let cache_root = cache_root_dir();
     let state_root = state_parent_dir();
-    let cache_dir = cache_root.join("yapcap");
-    let state_dir = state_root.join("yapcap");
+    let cache_dir = cache_root.join("tanken");
+    let state_dir = state_root.join("tanken");
     let codex_accounts_dir = state_dir.join("codex-accounts");
     let claude_accounts_dir = state_dir.join("claude-accounts");
     let cursor_accounts_dir = state_dir.join("cursor-accounts");
@@ -748,7 +1048,10 @@ pub fn paths() -> AppPaths {
     let kimi_accounts_dir = state_dir.join("kimi-accounts");
     let antigravity_accounts_dir = state_dir.join("antigravity-accounts");
     let opencode_go_accounts_dir = state_dir.join("opencode-go-accounts");
+    let openrouter_accounts_dir = state_dir.join("openrouter-accounts");
     let grok_accounts_dir = state_dir.join("grok-accounts");
+    let synthetic_accounts_dir = state_dir.join("synthetic-accounts");
+    let command_code_accounts_dir = state_dir.join("command-code-accounts");
     let log_dir = state_dir.join("logs");
     AppPaths {
         cache_dir,
@@ -763,7 +1066,10 @@ pub fn paths() -> AppPaths {
         kimi_accounts_dir,
         antigravity_accounts_dir,
         opencode_go_accounts_dir,
+        openrouter_accounts_dir,
         grok_accounts_dir,
+        synthetic_accounts_dir,
+        command_code_accounts_dir,
         log_dir,
     }
 }
@@ -843,6 +1149,7 @@ mod tests {
         new.refresh_interval_seconds = old.refresh_interval_seconds + 60;
         new.kimi_enablement = ProviderEnablement::Enabled;
         new.selected_kimi_account_ids = vec!["kimi-test".to_string()];
+        new.panel_kimi_account_ids = vec!["kimi-panel-test".to_string()];
         new.zai_enablement = ProviderEnablement::Enabled;
         new.selected_zai_account_ids = vec!["zai-test".to_string()];
         let now = Utc::now();
@@ -932,7 +1239,7 @@ mod tests {
     #[test]
     fn config_schema_version_marks_fresh_patch_boundary() {
         let config = Config::default();
-        assert_eq!(Config::VERSION, 600);
+        assert_eq!(Config::VERSION, 700);
         assert!(config.codex_managed_accounts.is_empty());
         assert!(config.claude_managed_accounts.is_empty());
         assert!(config.cursor_managed_accounts.is_empty());
@@ -1053,7 +1360,7 @@ mod tests {
                     "id": "cursor-test",
                     "email": "user@example.com",
                     "label": "user@example.com",
-                    "account_root": "/tmp/yapcap/cursor-test",
+                    "account_root": "/tmp/tanken/cursor-test",
                     "credential_source": "imported_browser_profile",
                     "browser": "brave",
                     "display_name": null,
@@ -1108,26 +1415,26 @@ mod tests {
     #[test]
     fn flatpak_paths_use_dot_var_layout() {
         let mut env = crate::test_support::test_env();
-        env.set("FLATPAK_ID", "com.example.YapCapTest");
+        env.set("FLATPAK_ID", "com.example.TankenTest");
         let p = paths();
 
         use std::path::Path;
         assert!(
             p.cache_dir
-                .ends_with(Path::new("com.example.YapCapTest/cache/yapcap")),
+                .ends_with(Path::new("com.example.TankenTest/cache/tanken")),
             "unexpected cache_dir: {}",
             p.cache_dir.display()
         );
         assert!(
             p.claude_accounts_dir.ends_with(Path::new(
-                "com.example.YapCapTest/data/yapcap/claude-accounts"
+                "com.example.TankenTest/data/tanken/claude-accounts"
             )),
             "unexpected claude_accounts_dir: {}",
             p.claude_accounts_dir.display()
         );
         assert!(
             p.log_dir
-                .ends_with(Path::new("com.example.YapCapTest/data/yapcap/logs")),
+                .ends_with(Path::new("com.example.TankenTest/data/tanken/logs")),
             "unexpected log_dir: {}",
             p.log_dir.display()
         );
@@ -1145,7 +1452,7 @@ mod tests {
         let p = paths();
         assert!(
             p.grok_accounts_dir
-                .ends_with(std::path::Path::new("yapcap/grok-accounts")),
+                .ends_with(std::path::Path::new("tanken/grok-accounts")),
             "unexpected grok_accounts_dir: {}",
             p.grok_accounts_dir.display()
         );
@@ -1156,7 +1463,7 @@ mod tests {
         let p = paths();
         assert!(
             p.zai_accounts_dir
-                .ends_with(std::path::Path::new("yapcap/zai-accounts")),
+                .ends_with(std::path::Path::new("tanken/zai-accounts")),
             "unexpected zai_accounts_dir: {}",
             p.zai_accounts_dir.display()
         );

@@ -216,12 +216,21 @@ fn same_identity(
     candidate_provider_account_id: Option<&str>,
 ) -> bool {
     match (existing_provider_account_id, candidate_provider_account_id) {
-        (Some(existing), Some(candidate)) => existing == candidate,
+        (Some(existing), Some(candidate)) => {
+            existing == candidate && !emails_conflict(existing_email, candidate_email)
+        }
         (None, None) => {
             existing_email.map(normalized_email) == candidate_email.map(normalized_email)
         }
         _ => false,
     }
+}
+
+fn emails_conflict(existing_email: Option<&str>, candidate_email: Option<&str>) -> bool {
+    matches!(
+        (existing_email, candidate_email),
+        (Some(existing), Some(candidate)) if normalized_email(existing) != normalized_email(candidate)
+    )
 }
 
 fn prefer_account(
@@ -298,7 +307,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("yapcap-{name}-{nanos}"));
+        let path = std::env::temp_dir().join(format!("tanken-{name}-{nanos}"));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -325,6 +334,139 @@ mod tests {
                 snapshot: None,
             })
             .unwrap()
+    }
+
+    #[test]
+    fn apply_login_account_keeps_existing_distinct_account() {
+        let now = Utc::now();
+        let existing = ManagedCodexAccountConfig {
+            id: "codex-a".to_string(),
+            label: "a@example.com".to_string(),
+            codex_home: PathBuf::from("/tmp/codex-a"),
+            email: Some("a@example.com".to_string()),
+            provider_account_id: Some("acct-a".to_string()),
+            created_at: now,
+            updated_at: now,
+            last_authenticated_at: Some(now),
+        };
+        let mut config = Config {
+            codex_managed_accounts: vec![existing],
+            selected_codex_account_ids: vec!["codex-a".to_string()],
+            ..Config::default()
+        };
+        let added = ManagedCodexAccountConfig {
+            id: "codex-b".to_string(),
+            label: "b@example.com".to_string(),
+            codex_home: PathBuf::from("/tmp/codex-b"),
+            email: Some("b@example.com".to_string()),
+            provider_account_id: Some("acct-b".to_string()),
+            created_at: now,
+            updated_at: now,
+            last_authenticated_at: Some(now),
+        };
+
+        apply_login_account(&mut config, added);
+
+        assert_eq!(config.codex_managed_accounts.len(), 2);
+        assert!(
+            config
+                .codex_managed_accounts
+                .iter()
+                .any(|account| account.id == "codex-a")
+        );
+        assert_eq!(config.selected_codex_account_ids, vec!["codex-b"]);
+    }
+
+    const WORKSPACE_ACCOUNT_ID: &str = "4b875ef7-32b9-4448-96c2-916edda970c1";
+
+    fn workspace_account(
+        id: &str,
+        email: &str,
+        now: chrono::DateTime<Utc>,
+    ) -> ManagedCodexAccountConfig {
+        ManagedCodexAccountConfig {
+            id: id.to_string(),
+            label: email.to_string(),
+            codex_home: PathBuf::from("/tmp").join(id),
+            email: Some(email.to_string()),
+            provider_account_id: Some(WORKSPACE_ACCOUNT_ID.to_string()),
+            created_at: now,
+            updated_at: now,
+            last_authenticated_at: Some(now),
+        }
+    }
+
+    #[test]
+    fn shared_workspace_account_id_with_different_emails_stays_separate() {
+        let now = Utc::now();
+        let mut config = Config {
+            codex_managed_accounts: vec![
+                workspace_account("codex-a", "snokun509@example.com", now),
+                workspace_account("codex-b", "sianiparyuna@example.com", now),
+            ],
+            ..Config::default()
+        };
+
+        let changed = dedupe_managed_accounts(&mut config);
+
+        assert!(!changed);
+        assert_eq!(config.codex_managed_accounts.len(), 2);
+    }
+
+    #[test]
+    fn find_matching_account_requires_email_agreement_for_known_account_ids() {
+        let now = Utc::now();
+        let config = Config {
+            codex_managed_accounts: vec![workspace_account("codex-a", "a@example.com", now)],
+            ..Config::default()
+        };
+
+        assert!(
+            find_matching_account(&config, Some("b@example.com"), Some(WORKSPACE_ACCOUNT_ID))
+                .is_none()
+        );
+        assert_eq!(
+            find_matching_account(&config, Some("A@EXAMPLE.COM"), Some(WORKSPACE_ACCOUNT_ID))
+                .map(|account| account.id.as_str()),
+            Some("codex-a")
+        );
+    }
+
+    #[test]
+    fn relogin_matches_account_whose_stored_email_was_never_captured() {
+        let now = Utc::now();
+        let mut stored = workspace_account("codex-a", "a@example.com", now);
+        stored.email = None;
+        let config = Config {
+            codex_managed_accounts: vec![stored],
+            ..Config::default()
+        };
+
+        let found =
+            find_matching_account(&config, Some("a@example.com"), Some(WORKSPACE_ACCOUNT_ID));
+
+        assert_eq!(found.map(|account| account.id.as_str()), Some("codex-a"));
+    }
+
+    #[test]
+    fn dedupe_merges_missing_email_account_and_backfills_email() {
+        let now = Utc::now();
+        let mut without_email = workspace_account("codex-a", "a@example.com", now);
+        without_email.email = None;
+        let with_email = workspace_account("codex-b", "a@example.com", now);
+        let mut config = Config {
+            codex_managed_accounts: vec![without_email, with_email],
+            ..Config::default()
+        };
+
+        let changed = dedupe_managed_accounts(&mut config);
+
+        assert!(changed);
+        assert_eq!(config.codex_managed_accounts.len(), 1);
+        assert_eq!(
+            config.codex_managed_accounts[0].email.as_deref(),
+            Some("a@example.com")
+        );
     }
 
     #[test]
@@ -456,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn discover_accounts_reads_yapcap_owned_storage() {
+    fn discover_accounts_reads_tanken_owned_storage() {
         let _guard = test_support::env_lock();
         let state_root = temp_dir("codex-storage-discover-state");
 

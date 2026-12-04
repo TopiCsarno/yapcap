@@ -3,6 +3,7 @@
 mod antigravity_adapter;
 mod claude_adapter;
 mod codex_adapter;
+mod command_code_adapter;
 mod copilot_adapter;
 mod cursor_adapter;
 mod gemini_adapter;
@@ -10,6 +11,8 @@ mod grok_adapter;
 mod kimi_adapter;
 mod minimax_adapter;
 mod opencode_go_adapter;
+mod openrouter_adapter;
+mod synthetic_adapter;
 mod zai_adapter;
 
 use crate::account_storage::ProviderAccountStorage;
@@ -33,6 +36,9 @@ pub(super) fn adapter(provider: ProviderId) -> &'static dyn ProviderAdapter {
         ProviderId::Antigravity => &ANTIGRAVITY_ADAPTER,
         ProviderId::OpenCodeGo => &OPENCODE_GO_ADAPTER,
         ProviderId::Grok => &GROK_ADAPTER,
+        ProviderId::Synthetic => &SYNTHETIC_ADAPTER,
+        ProviderId::CommandCode => &COMMAND_CODE_ADAPTER,
+        ProviderId::OpenRouter => &OPENROUTER_ADAPTER,
     }
 }
 
@@ -42,6 +48,7 @@ static CURSOR_ADAPTER: cursor_adapter::CursorAdapter = cursor_adapter::CursorAda
 static GEMINI_ADAPTER: gemini_adapter::GeminiAdapter = gemini_adapter::GeminiAdapter;
 static COPILOT_ADAPTER: copilot_adapter::CopilotAdapter = copilot_adapter::CopilotAdapter;
 static KIMI_ADAPTER: kimi_adapter::KimiAdapter = kimi_adapter::KimiAdapter;
+static SYNTHETIC_ADAPTER: synthetic_adapter::SyntheticAdapter = synthetic_adapter::SyntheticAdapter;
 static MINIMAX_ADAPTER: minimax_adapter::MinimaxAdapter = minimax_adapter::MinimaxAdapter;
 static ZAI_ADAPTER: zai_adapter::ZaiAdapter = zai_adapter::ZaiAdapter;
 static ANTIGRAVITY_ADAPTER: antigravity_adapter::AntigravityAdapter =
@@ -49,6 +56,10 @@ static ANTIGRAVITY_ADAPTER: antigravity_adapter::AntigravityAdapter =
 static OPENCODE_GO_ADAPTER: opencode_go_adapter::OpenCodeGoAdapter =
     opencode_go_adapter::OpenCodeGoAdapter;
 static GROK_ADAPTER: grok_adapter::GrokAdapter = grok_adapter::GrokAdapter;
+static COMMAND_CODE_ADAPTER: command_code_adapter::CommandCodeAdapter =
+    command_code_adapter::CommandCodeAdapter;
+static OPENROUTER_ADAPTER: openrouter_adapter::OpenRouterAdapter =
+    openrouter_adapter::OpenRouterAdapter;
 
 pub(super) fn opencode_go_system_active_account_id(
     managed_accounts: &[crate::config::ManagedOpenCodeGoAccountConfig],
@@ -227,6 +238,23 @@ pub(super) fn grok_system_active_account_id(
 ) -> Option<String> {
     let path = host_user_home_dir()?.join(".grok").join("auth.json");
     grok::account::system_active_account_id(managed_accounts, &path)
+}
+
+pub(super) fn openrouter_system_active_account_id(
+    managed_accounts: &[crate::config::ManagedOpenRouterAccountConfig],
+) -> Option<String> {
+    std::env::var("OPENROUTER_API_KEY")
+        .ok()
+        .and_then(|api_key| {
+            if api_key.is_empty() {
+                None
+            } else {
+                managed_accounts
+                    .iter()
+                    .find(|account| account.api_key_source == "env:OPENROUTER_API_KEY")
+                    .map(|account| account.id.clone())
+            }
+        })
 }
 
 #[cfg(test)]

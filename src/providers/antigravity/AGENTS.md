@@ -1,7 +1,28 @@
 # Antigravity Provider
 
-- `mod.rs` exposes the provider implementation.
-- `account.rs` defines managed account identity and storage behavior.
-- `login.rs` implements Google OAuth login.
-- `plan_label.rs` formats plan labels.
-- `quota.rs` parses and groups model quota windows.
+Google Antigravity quota via Google OAuth against the Antigravity Code Assist host. Accounts are Tanken-owned only; nothing is read from a host install.
+
+## Files
+- `mod.rs`: endpoints/env overrides, `fetch`/`fetch_at` (preflight refresh, `loadCodeAssist`, quota summary, one reactive refresh on 401), headline selection, error mapping from `GeminiError`/`GoogleRefreshError`.
+- `quota.rs`: `retrieveUserQuotaSummary` request and `normalize_quota_summary` (groups of buckets to windows).
+- `tier.rs`: `effective_tier_id` (a non-free `paidTier` wins over `currentTier`; ids are trimmed).
+- `plan_label.rs`: tier id to Free/Pro/Ultra/"Plan".
+- `account.rs`: normalized-email identity, dedupe, dir resync, private-dir creation, `apply_login_account`.
+- `login.rs`: browser PKCE login on an ephemeral `127.0.0.1` port (redirect `http://localhost:<port>/oauth/callback`); reuses `gemini::id_token` and `gemini::code_assist`.
+- `tests.rs`: fetch, refresh, and endpoint tests against mock servers.
+
+## Auth and storage
+- Storage: `<state>/tanken/antigravity-accounts/<id>/{metadata,tokens,snapshot}.json`; metadata keeps `antigravity_last_tier_id`. Account ids are `antigravity-<millis>-<pid>`.
+- Refresh via `google_oauth` (within 5 min of expiry, plus at most one reactive refresh per fetch). Re-auth must return the same email (case-insensitive).
+- Overrides (empty/whitespace values are ignored): `TANKEN_ANTIGRAVITY_HOST` (default `daily-cloudcode-pa.googleapis.com`), `TANKEN_ANTIGRAVITY_USER_AGENT` (invalid header values fall back to the default with a warning), `TANKEN_ANTIGRAVITY_CLIENT_ID`, `TANKEN_ANTIGRAVITY_CLIENT_SECRET`. Defaults are the public Antigravity desktop client; scope includes `.../auth/aicode`.
+
+## Usage
+- `POST https://<host>/v1internal:loadCodeAssist` with `ideType: ANTIGRAVITY` (shared implementation in `gemini/code_assist.rs`) for tier and project, then `POST https://<host>/v1internal:retrieveUserQuotaSummary` with `{project}` (or `{}` without one).
+- Each group's buckets become windows labelled by bucket `displayName` with `group` = group `displayName`; buckets sort `5h`, `weekly`, other within a group. `window` `5h`/`weekly` set 18000/604800 s. Used% is `(1 - remainingFraction) * 100`. Headline prefers the first 5 h window, then the first weekly, else index 0. No windows is `NoUsageData`.
+- Errors: 401 `Unauthorized`; 429 `RateLimited` (integer `Retry-After`); `TokenRefreshHttp` 4xx except 429 and `Unauthorized` require user action; 429/5xx and offline are transient. Non-load `GeminiError` variants are folded into `LoadCodeAssistParse`.
+
+## Coupling
+Changes to `gemini/code_assist.rs` or `google_oauth.rs` also affect this provider. Fixtures: `fixtures/antigravity/`.
+
+## Tests
+`cargo test providers::antigravity`.

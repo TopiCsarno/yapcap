@@ -19,7 +19,7 @@ fn opencode_go_login_prefills_api_key_from_opencode_auth_file() {
         r#"{"opencode-go":{"type":"api","key":"fake-opencode-go-key"}}"#,
     )
     .unwrap();
-    env.set("YAPCAP_OPENCODE_AUTH_PATH", &auth_path);
+    env.set("TANKEN_OPENCODE_AUTH_PATH", &auth_path);
     let mut app = test_app();
 
     let _ = start_login::<OpenCodeGoLoginFlow>(&mut app);

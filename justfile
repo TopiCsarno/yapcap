@@ -1,6 +1,7 @@
-name := 'yapcap'
-name-debug := 'yapcap-debug'
-appid := 'io.github.TopiCsarno.YapCap'
+name := 'tanken'
+name-debug := 'tanken-debug'
+appid := 'io.github.Ashex.Tanken'
+appid-demo := appid + '.Demo'
 flatpak-manifest := 'packaging/' + appid + '.json'
 
 rootdir := ''
@@ -13,7 +14,7 @@ appdata-dst := base-dir / 'share' / 'appdata' / appid + '.metainfo.xml'
 bin-dst := base-dir / 'bin' / name
 bin-debug-dst := base-dir / 'bin' / name-debug
 desktop-dst := base-dir / 'share' / 'applications' / appid + '.desktop'
-desktop-debug-dst := base-dir / 'share' / 'applications' / 'yapcap-debug.desktop'
+desktop-debug-dst := base-dir / 'share' / 'applications' / appid-demo + '.desktop'
 icon-dst := base-dir / 'share' / 'icons' / 'hicolor' / 'scalable' / 'apps' / appid + '.svg'
 
 # Default recipe which runs `just build-release`
@@ -23,26 +24,26 @@ default: build-release
 clean:
     cargo clean
 
-# Clears the app cache at ~/.cache/yapcap
+# Clears the app cache at ~/.cache/tanken
 clear-cache:
-    rm -rf ~/.cache/yapcap
+    rm -rf ~/.cache/tanken
 
-# Clears Cursor session dirs (cookie_header, managed profile Cookies DB) under ~/.local/state/yapcap/cursor-accounts
+# Clears Cursor session dirs (cookie_header, managed profile Cookies DB) under ~/.local/state/tanken/cursor-accounts
 
-# Clears cookie/session dirs, snapshot cache, and full managed state (codex/claude/cursor/logs under ~/.local/state/yapcap)
+# Clears cookie/session dirs, snapshot cache, and full managed state (codex/claude/cursor/logs under ~/.local/state/tanken)
 clear-all-data: clear-config clear-cache clear-accounts
 
 # Clears COSMIC config at $XDG_CONFIG_HOME/cosmic/<appid> (default ~/.config/...)
 clear-config:
     rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/cosmic/{{ appid }}"
 
-# Clears managed account state at ~/.local/state/yapcap
+# Clears managed account state at ~/.local/state/tanken
 clear-accounts:
-    rm -rf ~/.local/state/yapcap
+    rm -rf ~/.local/state/tanken
 
-# Clears native logs at ~/.local/state/yapcap/logs
+# Clears native logs at ~/.local/state/tanken/logs
 clear-logs:
-    rm -rf ~/.local/state/yapcap/logs
+    rm -rf ~/.local/state/tanken/logs
 
 # Removes vendored dependencies
 clean-vendor:
@@ -74,23 +75,23 @@ run *args:
 
 # Run the debug build with synthetic demo data
 run-demo *args:
-    env YAPCAP_DEMO=1 RUST_BACKTRACE=full cargo run {{args}}
+    env TANKEN_DEMO=1 RUST_BACKTRACE=full cargo run {{args}}
 
 # Run the debug build with synthetic demo data and an available update
 run-demo-update *args:
-    env YAPCAP_DEMO=1 YAPCAP_DEBUG_UPDATE_AVAILABLE=1 RUST_BACKTRACE=full cargo run {{args}}
+    env TANKEN_DEMO=1 TANKEN_DEBUG_UPDATE_AVAILABLE=1 RUST_BACKTRACE=full cargo run {{args}}
 
 run-demo-update-debug *args:
-    env YAPCAP_DEMO=1 YAPCAP_DEBUG_UPDATE_AVAILABLE=1 RUST_LOG='warn,yapcap::app=info,yapcap::app::popup_diagnostics=debug' RUST_BACKTRACE=full cargo run {{args}}
+    env TANKEN_DEMO=1 TANKEN_DEBUG_UPDATE_AVAILABLE=1 RUST_LOG='warn,tanken::app=info,tanken::app::popup_diagnostics=debug' RUST_BACKTRACE=full cargo run {{args}}
 
 # Runs with empty HOME/XDG dirs so provider discovery finds nothing
 run-empty-discovery *args:
-    rm -rf /tmp/yapcap-empty-home /tmp/yapcap-empty-config /tmp/yapcap-empty-state
-    mkdir -p /tmp/yapcap-empty-home /tmp/yapcap-empty-config /tmp/yapcap-empty-state
-    env RUST_BACKTRACE=full HOME=/tmp/yapcap-empty-home XDG_CONFIG_HOME=/tmp/yapcap-empty-config XDG_STATE_HOME=/tmp/yapcap-empty-state CARGO_HOME="${CARGO_HOME:-{{home_directory() / '.cargo'}}}" RUSTUP_HOME="${RUSTUP_HOME:-{{home_directory() / '.rustup'}}}" cargo run --release {{args}}
+    rm -rf /tmp/tanken-empty-home /tmp/tanken-empty-config /tmp/tanken-empty-state
+    mkdir -p /tmp/tanken-empty-home /tmp/tanken-empty-config /tmp/tanken-empty-state
+    env RUST_BACKTRACE=full HOME=/tmp/tanken-empty-home XDG_CONFIG_HOME=/tmp/tanken-empty-config XDG_STATE_HOME=/tmp/tanken-empty-state CARGO_HOME="${CARGO_HOME:-{{home_directory() / '.cargo'}}}" RUSTUP_HOME="${RUSTUP_HOME:-{{home_directory() / '.rustup'}}}" cargo run --release {{args}}
 
-# Adds YapCap to the COSMIC top panel
-add-to-panel:
+# Adds Tanken (or the given app ID) to the COSMIC top panel
+add-to-panel id=appid:
     #!/usr/bin/env bash
     set -euo pipefail
     panel_config="${XDG_CONFIG_HOME:-$HOME/.config}/cosmic/com.system76.CosmicPanel.Panel/v1/plugins_wings"
@@ -100,22 +101,22 @@ add-to-panel:
     fi
     if [[ -f "$panel_config" ]]; then
         if [[ "$(tr -d '[:space:]' < "$panel_config")" == "None" ]]; then
-            printf 'Some(([], ["io.github.TopiCsarno.YapCap"]))\n' > "$panel_config"
+            printf 'Some(([], ["{{ id }}"]))\n' > "$panel_config"
         else
             sed -i -z \
-                -e 's/"io\.github\.TopiCsarno\.YapCap"[[:space:]]*,\?//g' \
-                -e 's/\(Some(([^]]*],[[:space:]]*\[[[:space:]]*\)/\1"io.github.TopiCsarno.YapCap", /' \
+                -e 's/"{{ replace(id, '.', '\.') }}"[[:space:]]*,\?//g' \
+                -e 's/\(Some(([^]]*],[[:space:]]*\[[[:space:]]*\)/\1"{{ id }}", /' \
                 "$panel_config"
         fi
     fi
 
-# Removes YapCap from the COSMIC top panel
-remove-from-panel:
+# Removes Tanken (or the given app ID) from the COSMIC top panel
+remove-from-panel id=appid:
     #!/usr/bin/env bash
     set -euo pipefail
     panel_config="${XDG_CONFIG_HOME:-$HOME/.config}/cosmic/com.system76.CosmicPanel.Panel/v1/plugins_wings"
     if [[ -f "$panel_config" ]]; then
-        sed -i -z -e 's/"io\.github\.TopiCsarno\.YapCap"[[:space:]]*,\?//g' "$panel_config"
+        sed -i -z -e 's/"{{ replace(id, '.', '\.') }}"[[:space:]]*,\?//g' "$panel_config"
     fi
 
 # Installs files
@@ -123,19 +124,19 @@ install: build-release add-to-panel
     install -Dm0755 {{ cargo-target-dir / 'release' / name }} {{bin-dst}}
     install -Dm0644 resources/app.desktop {{desktop-dst}}
     install -Dm0644 resources/app.metainfo.xml {{appdata-dst}}
-    install -Dm0644 resources/icon.svg {{icon-dst}}
+    install -Dm0644 resources/tanken.svg {{icon-dst}}
 
-# Installs debug build as `yapcap-debug` and a separate desktop entry (YAPCAP_DEMO) for screenshots
-install-demo: build-debug add-to-panel
+# Installs debug build as `tanken-debug` with its own demo app ID and desktop entry (TANKEN_DEMO) for screenshots
+install-demo: build-debug (add-to-panel appid-demo)
     install -Dm0755 {{ cargo-target-dir / 'debug' / name }} {{bin-debug-dst}}
     install -Dm0644 resources/app-debug.desktop {{desktop-debug-dst}}
 
 # Removes only the debug install (`install-demo`)
-uninstall-demo: remove-from-panel
+uninstall-demo: (remove-from-panel appid-demo)
     rm -f {{bin-debug-dst}} {{desktop-debug-dst}}
 
 # Uninstalls installed files (and debug demo install if present)
-uninstall: uninstall-demo
+uninstall: uninstall-demo remove-from-panel
     rm {{bin-dst}} {{desktop-dst}} {{appdata-dst}} {{icon-dst}}
 
 # Builds the Flatpak (recreates build-dir; reuses .flatpak-builder cache)
@@ -143,10 +144,10 @@ flatpak-build:
     #!/usr/bin/env bash
     set -euo pipefail
     branch="$(git symbolic-ref --quiet --short HEAD)"
-    source_dir="$(mktemp -d --tmpdir yapcap-source.XXXXXX)"
-    manifest="$(mktemp --tmpdir yapcap-flatpak.XXXXXX.json)"
-    changed="$(mktemp --tmpdir yapcap-changed.XXXXXX)"
-    deleted="$(mktemp --tmpdir yapcap-deleted.XXXXXX)"
+    source_dir="$(mktemp -d --tmpdir tanken-source.XXXXXX)"
+    manifest="$(mktemp --tmpdir tanken-flatpak.XXXXXX.json)"
+    changed="$(mktemp --tmpdir tanken-changed.XXXXXX)"
+    deleted="$(mktemp --tmpdir tanken-deleted.XXXXXX)"
     trap 'rm -rf "$source_dir" "$manifest" "$changed" "$deleted"' EXIT
     git archive "$branch" | tar -x -C "$source_dir"
     git diff --name-only -z --diff-filter=ACMRTUXB HEAD -- > "$changed"
@@ -176,10 +177,10 @@ flatpak-build-clean:
     #!/usr/bin/env bash
     set -euo pipefail
     branch="$(git symbolic-ref --quiet --short HEAD)"
-    source_dir="$(mktemp -d --tmpdir yapcap-source.XXXXXX)"
-    manifest="$(mktemp --tmpdir yapcap-flatpak.XXXXXX.json)"
-    changed="$(mktemp --tmpdir yapcap-changed.XXXXXX)"
-    deleted="$(mktemp --tmpdir yapcap-deleted.XXXXXX)"
+    source_dir="$(mktemp -d --tmpdir tanken-source.XXXXXX)"
+    manifest="$(mktemp --tmpdir tanken-flatpak.XXXXXX.json)"
+    changed="$(mktemp --tmpdir tanken-changed.XXXXXX)"
+    deleted="$(mktemp --tmpdir tanken-deleted.XXXXXX)"
     trap 'rm -rf "$source_dir" "$manifest" "$changed" "$deleted"' EXIT
     git archive "$branch" | tar -x -C "$source_dir"
     git diff --name-only -z --diff-filter=ACMRTUXB HEAD -- > "$changed"

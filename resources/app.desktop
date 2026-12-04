@@ -1,10 +1,10 @@
 [Desktop Entry]
-Name=YapCap
+Name=Tanken
 Comment=Provider usage panel applet for COSMIC
 Comment[pl]=Aplet zużycia u dostawców na panel COSMIC
 Type=Application
-Icon=io.github.TopiCsarno.YapCap
-Exec=yapcap
+Icon=io.github.Ashex.Tanken
+Exec=tanken
 Terminal=false
 StartupNotify=true
 Categories=System;Monitor;X-COSMIC;

@@ -14,7 +14,7 @@ fn minimax_login_uses_the_minimax_opencode_credential_for_prefill() {
         r#"{"minimax":{"type":"api","key":"fake-minimax-key"}}"#,
     )
     .unwrap();
-    env.set("YAPCAP_OPENCODE_AUTH_PATH", &auth_path);
+    env.set("TANKEN_OPENCODE_AUTH_PATH", &auth_path);
     let mut app = test_app();
 
     let _ = start_login::<MinimaxLoginFlow>(&mut app);

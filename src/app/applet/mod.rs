@@ -13,10 +13,10 @@ use value::{applet_value_cell, applet_worst_case_value_text};
 use super::meter::{MeterSurface, UsageLevel, meter_class};
 use super::provider_assets::app_icon_handle;
 use super::{
-    APPLET_BAR_WIDTH_HEIGHT_MULTIPLIER, APPLET_ICON_GAP, Alignment, AppModel, AppState, Config,
-    CosmicButton, CosmicConfigEntry, Element, Length, Limits, Message, PanelIconStyle,
-    PanelValueDisplay, ProviderIconStyle, ProviderId, Size, UsageAmountFormat, progress_bar,
-    provider_icon_handle, row, usage_display, widget,
+    APPLET_BAR_WIDTH_HEIGHT_MULTIPLIER, APPLET_ICON_GAP, Alignment, AppState, Config, CosmicButton,
+    CosmicConfigEntry, Element, Length, Limits, Message, PanelIconStyle, PanelValueDisplay,
+    ProviderIconStyle, ProviderId, Size, UsageAmountFormat, progress_bar, provider_icon_handle,
+    row, usage_display, widget,
 };
 use crate::model::AppletWindows;
 
@@ -83,15 +83,12 @@ impl AppletBarLayout {
 
 pub(crate) fn applet_settings() -> cosmic::app::Settings {
     let preview_core = cosmic::Core::default();
-    let config = crate::config::cosmic_config_context(
-        <AppModel as cosmic::Application>::APP_ID,
-        Config::VERSION,
-    )
-    .ok()
-    .map(|ctx| match Config::get_entry(&ctx) {
-        Ok(cfg) | Err((_, cfg)) => cfg,
-    })
-    .unwrap_or_default();
+    let config = crate::config::cosmic_config_context(crate::config::app_id(), Config::VERSION)
+        .ok()
+        .map(|ctx| match Config::get_entry(&ctx) {
+            Ok(cfg) | Err((_, cfg)) => cfg,
+        })
+        .unwrap_or_default();
     let detection = crate::detection::startup_snapshot(crate::config::host_user_home_dir());
     let cell_count = ProviderId::ALL
         .into_iter()

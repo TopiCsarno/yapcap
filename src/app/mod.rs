@@ -284,7 +284,7 @@ impl cosmic::Application for AppModel {
         core.window.show_minimize = false;
         core.window.use_template = false;
 
-        let config = crate::config::cosmic_config_context(Self::APP_ID, Config::VERSION)
+        let config = crate::config::cosmic_config_context(crate::config::app_id(), Config::VERSION)
             .map(|ctx| {
                 let mut config = match Config::get_entry(&ctx) {
                     Ok(cfg) => cfg,
@@ -312,8 +312,8 @@ impl cosmic::Application for AppModel {
             "startup provider detection"
         );
         let initial_config = config.clone();
-        let shared_runtime = shared_state::load_runtime(Self::APP_ID);
-        let mut shared_control = shared_state::load_control(Self::APP_ID);
+        let shared_runtime = shared_state::load_runtime(crate::config::app_id());
+        let mut shared_control = shared_state::load_control(crate::config::app_id());
         let shared_runtime_generation = shared_runtime.as_ref().map(|state| state.generation);
         let shared_control_generation = shared_control.generation;
         let lock_path = refresh_owner::lock_path(&crate::config::paths());
@@ -474,13 +474,13 @@ impl cosmic::Application for AppModel {
     fn subscription(&self) -> Subscription<Self::Message> {
         Subscription::batch(vec![
             self.core()
-                .watch_config::<Config>(Self::APP_ID)
+                .watch_config::<Config>(crate::config::app_id())
                 .map(|update| Message::UpdateConfig(Box::new(update.config), update.keys)),
             self.core()
-                .watch_config::<SharedRuntimeState>(Self::APP_ID)
+                .watch_config::<SharedRuntimeState>(crate::config::app_id())
                 .map(|update| Message::UpdateSharedRuntime(Box::new(update.config), update.keys)),
             self.core()
-                .watch_config::<SharedControlState>(Self::APP_ID)
+                .watch_config::<SharedControlState>(crate::config::app_id())
                 .map(|update| Message::UpdateSharedControl(Box::new(update.config), update.keys)),
             time::every(automatic_refresh_poll_interval()).map(|_| Message::Tick),
             host_auth_watch::subscription(),
@@ -801,7 +801,7 @@ impl AppModel {
             &self.shared_control,
             &self.process_info.id,
         );
-        match shared_state::save_control(APP_ID, &shared_control) {
+        match shared_state::save_control(crate::config::app_id(), &shared_control) {
             Ok(()) => {
                 tracing::info!(
                     process_id = %self.process_info.id,
@@ -947,7 +947,7 @@ fn clear_shared_refresh_requests(
     shared_control: &mut SharedControlState,
 ) {
     let had_requests = !shared_control.requests.is_empty();
-    match shared_state::clear_control_requests(APP_ID, shared_control) {
+    match shared_state::clear_control_requests(crate::config::app_id(), shared_control) {
         Ok(cleared) => {
             *shared_control = cleared;
             if had_requests {

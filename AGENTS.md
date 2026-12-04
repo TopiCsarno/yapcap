@@ -101,13 +101,14 @@ by hand:
 
 ## Debugging
 
-- `TANKEN_DEMO=1 cargo run` (debug builds only) runs with synthetic accounts.
-  Demo data stays in memory: `write_config` and runtime persistence skip disk
-  while it is active. Startup still writes the real config, because
-  `AppModel::init` persists enablement and panel-flag migrations and
-  `registry::startup_sync` before the demo data is applied. Point
-  `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME` at a temp dir when
-  trying it. Leaked `tanken-demo:` ids are stripped on the next normal start.
+- `TANKEN_DEMO=1 cargo run` (debug builds only) runs with synthetic accounts
+  under its own app ID, `io.github.Ashex.Tanken.Demo` (`config::app_id()`), and
+  refresh lock, `refresh-owner-demo.lock`, so it never touches the real config or
+  competes with a running applet for refresh ownership. Demo data stays in
+  memory; only startup migrations are written, to the demo config. Code that
+  reads or watches COSMIC config at runtime must use `config::app_id()`, not
+  `APP_ID`. `just install-demo` adds the demo applet to the panel next to the
+  real one. Leaked `tanken-demo:` ids are stripped on the next normal start.
 - Environment overrides read by the app: `TANKEN_ANTIGRAVITY_HOST`,
   `TANKEN_ANTIGRAVITY_USER_AGENT`, `TANKEN_ANTIGRAVITY_CLIENT_ID`,
   `TANKEN_ANTIGRAVITY_CLIENT_SECRET`, `TANKEN_OPENCODE_AUTH_PATH`, and the debug

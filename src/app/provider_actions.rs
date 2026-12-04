@@ -6,7 +6,7 @@ use super::{
     refresh_provider_account_statuses_task, registry, runtime, select_provider, update_retry_delay,
     update_retry_task,
 };
-use crate::config::APP_ID;
+use crate::config::app_id;
 use crate::shared_state::{self, ProviderRefreshRequest, RefreshRequestReason};
 use chrono::Utc;
 
@@ -103,7 +103,7 @@ impl AppModel {
             return;
         }
         match shared_state::remove_control_requests_for_providers(
-            APP_ID,
+            app_id(),
             &self.shared_control,
             providers,
         ) {
@@ -264,7 +264,7 @@ impl AppModel {
             requesting_process_id: self.process_info.id.clone(),
             reauthenticated_account_ids,
         });
-        match shared_state::save_control(APP_ID, &shared_control) {
+        match shared_state::save_control(app_id(), &shared_control) {
             Ok(()) => {
                 tracing::info!(
                     provider = provider.label(),

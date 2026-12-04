@@ -18,6 +18,16 @@ mod watch_update;
 pub use panel_accounts::{dedupe_account_ids, migrate_panel_account_flags};
 
 pub const APP_ID: &str = "io.github.Ashex.Tanken";
+pub const DEMO_APP_ID: &str = "io.github.Ashex.Tanken.Demo";
+
+#[must_use]
+pub fn app_id() -> &'static str {
+    if crate::demo_env::is_active() {
+        DEMO_APP_ID
+    } else {
+        APP_ID
+    }
+}
 
 #[derive(Debug, Clone, CosmicConfigEntry, Serialize, Deserialize, Eq, PartialEq)]
 #[version = 700]

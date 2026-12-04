@@ -88,7 +88,12 @@ impl Drop for RefreshOwnerInner {
 
 #[must_use]
 pub fn lock_path(paths: &AppPaths) -> PathBuf {
-    paths.state_dir.join("refresh-owner.lock")
+    let file_name = if crate::demo_env::is_active() {
+        "refresh-owner-demo.lock"
+    } else {
+        "refresh-owner.lock"
+    };
+    paths.state_dir.join(file_name)
 }
 
 pub fn try_acquire(lock_path: PathBuf) -> io::Result<RefreshOwnerAttempt> {

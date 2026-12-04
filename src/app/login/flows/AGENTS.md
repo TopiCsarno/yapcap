@@ -1,8 +1,16 @@
 # Login Flows
 
-- `mod.rs` declares and re-exports provider flow implementations; the parent `src/app/login/mod.rs` defines the shared flow contract and dispatch.
-- `antigravity.rs`, `claude.rs`, `codex.rs`, `copilot.rs`, `gemini.rs`, and `grok.rs` adapt browser/device OAuth flows, including supported imports and reauthentication.
-- `command_code.rs` adapts Command Code browser sign-in, API-key entry, and explicit CLI import to UI login state.
-- `kimi.rs`, `minimax.rs`, `opencode_go.rs`, `openrouter.rs`, `synthetic.rs`, and `zai.rs` implement API-key account flows.
+One `LoginFlow` implementation per provider (trait and drivers in `../mod.rs`). Each file maps a provider's login state/events to `AppModel` fields and decides what a successful event writes to config. Network, token exchange, and account storage stay in `src/providers/`.
 
-Provider-specific network and account-storage details belong in `src/providers/`; these modules adapt them to UI login state.
+- `mod.rs`: module list and `pub(crate)` re-exports; add new flows here.
+- Browser/device OAuth and imports (`antigravity`, `claude`, `codex`, `copilot`, `gemini`, `grok`): call `apply_login_success`. `codex` and `copilot` also serve OpenCode import via `login::start_with`; `grok` serves host-credential import.
+- API-key flows (`kimi`, `minimax`, `opencode_go`, `openrouter`, `synthetic`, `zai`): `is_running` means the editing form is open; `prepare_for_reauth` pre-fills from the stored account. `zai` uses `apply_login_success_checked`.
+- `command_code.rs`: browser sign-in, API-key entry, and explicit CLI import in one flow (also `apply_login_success_checked`).
+
+## Gotchas
+
+- `account_exists` must check the provider's managed-account list in `Config`; `reauthenticate` relies on it to ignore stale rows.
+- The API-key flows and `command_code` call `account_selection::select_account_after_login` inside the success closure so selection lands in the same `write_config` call as the new account; OAuth flows do not.
+- Provider events that arrive after `cancel_login` hit cleared state; `on_event` must tolerate `None` state.
+
+Tests: `../login_flow_tests/`.

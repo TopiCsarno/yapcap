@@ -16,10 +16,11 @@ use self::detail::{empty_state_view, selected_provider_view};
 use self::settings::{
     about_view, general_settings_view, manage_providers_view, provider_settings_view,
 };
-use super::provider_assets::{provider_icon_handle, provider_icon_variant};
+use super::provider_assets::provider_icon_handle;
 use crate::app::{Message, PopupRoute};
 use crate::config::{
-    Config, PanelIconStyle, PanelValueDisplay, ResetTimeFormat, UsageAmountFormat,
+    Config, PanelIconStyle, PanelValueDisplay, ProviderIconStyle, ResetTimeFormat,
+    UsageAmountFormat,
 };
 use crate::detection::DetectionSnapshot;
 use crate::fl;
@@ -106,6 +107,7 @@ pub fn popup_content<'a>(
         PopupRoute::ProviderDetail => (enabled_provider_count(state) > 1).then(|| {
             provider_tab_rows(
                 state,
+                config.provider_icon_style,
                 selection.provider,
                 selection.provider_viewport_offset,
             )
@@ -164,7 +166,9 @@ fn popup_body_view<'a>(
         codex_reset,
     } = context;
     match route {
-        PopupRoute::ProviderDetail if popup_empty_state_active(state) => empty_state_view(),
+        PopupRoute::ProviderDetail if popup_empty_state_active(state) => {
+            empty_state_view(config.provider_icon_style)
+        }
         PopupRoute::ProviderDetail => selected_provider_view(
             selected_state(state, selection.provider),
             state,
@@ -174,7 +178,7 @@ fn popup_body_view<'a>(
         ),
         PopupRoute::CodexReset => codex_reset_view(codex_reset),
         PopupRoute::Settings => general_settings_view(config),
-        PopupRoute::ManageProviders => manage_providers_view(state),
+        PopupRoute::ManageProviders => manage_providers_view(state, config.provider_icon_style),
         PopupRoute::ManageAccounts(id) => {
             provider_settings_view(state, config, detection, logins, *id)
         }
@@ -748,6 +752,7 @@ impl ButtonInteraction {
 
 fn provider_tab_rows(
     state: &AppState,
+    icon_style: ProviderIconStyle,
     selected_provider: ProviderId,
     offset: usize,
 ) -> Element<'static, Message> {
@@ -767,6 +772,7 @@ fn provider_tab_rows(
     for provider in visible_providers {
         tabs = tabs.push(provider_viewport_tab(
             *provider,
+            icon_style,
             *provider == selected_provider,
             provider_portion,
         ));
@@ -844,11 +850,11 @@ fn enabled_provider_count(state: &AppState) -> usize {
 
 fn provider_viewport_tab(
     provider: ProviderId,
+    icon_style: ProviderIconStyle,
     selected: bool,
     portion: u16,
 ) -> Element<'static, Message> {
-    let icon_variant = provider_icon_variant();
-    let icon = widget::icon::icon(provider_icon_handle(provider, icon_variant))
+    let icon = widget::icon::icon(provider_icon_handle(provider, icon_style))
         .size(22)
         .width(Length::Fixed(22.0))
         .height(Length::Fixed(22.0))
@@ -979,16 +985,14 @@ fn tab_button_style(
 
 fn provider_summary(
     provider: &ProviderRuntimeState,
+    icon_style: ProviderIconStyle,
     detected_without_accounts: bool,
 ) -> Element<'static, Message> {
     let mut title = row![
-        widget::icon::icon(provider_icon_handle(
-            provider.provider,
-            provider_icon_variant(),
-        ))
-        .size(24)
-        .width(Length::Fixed(24.0))
-        .height(Length::Fixed(24.0)),
+        widget::icon::icon(provider_icon_handle(provider.provider, icon_style))
+            .size(24)
+            .width(Length::Fixed(24.0))
+            .height(Length::Fixed(24.0)),
         widget::text(provider.provider.label()).size(28),
     ]
     .spacing(10)

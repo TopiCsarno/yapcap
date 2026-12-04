@@ -6,11 +6,11 @@ use super::{
     badge_with_tooltip, card, clamp_account_page, component_card_background,
     component_container_style, component_divider_color, component_hover_color, component_on_color,
     component_surface_color, detected_without_accounts, info_block, pager_account_label,
-    plan_badge, provider_icon_handle, provider_icon_variant, provider_summary,
+    plan_badge, provider_icon_handle, provider_summary,
 };
 use crate::app::PagerDirection;
 use crate::app::meter::{MeterSurface, UsageLevel, meter_class, theme_meter_colors};
-use crate::config::{Config, UsageAmountFormat};
+use crate::config::{Config, ProviderIconStyle, UsageAmountFormat};
 use crate::currency_format;
 use crate::fl;
 use crate::model::{
@@ -32,11 +32,15 @@ pub(super) fn selected_provider_view<'a>(
     account_page: usize,
 ) -> Element<'a, Message> {
     let Some(provider) = provider else {
-        return empty_state_view();
+        return empty_state_view(config.provider_icon_style);
     };
     let accounts = state.accounts_for(provider.provider);
     let detected_without_accounts = detected_without_accounts(state, detection, provider.provider);
-    let summary = provider_summary(provider, detected_without_accounts);
+    let summary = provider_summary(
+        provider,
+        config.provider_icon_style,
+        detected_without_accounts,
+    );
 
     if accounts.is_empty() {
         column![
@@ -354,19 +358,11 @@ pub(super) fn component_card_style(theme: &cosmic::Theme) -> widget::container::
     style
 }
 
-pub(super) fn empty_state_view<'a>() -> Element<'a, Message> {
+pub(super) fn empty_state_view<'a>(icon_style: ProviderIconStyle) -> Element<'a, Message> {
     let logos = row![
-        widget::icon::icon(provider_icon_handle(
-            ProviderId::Claude,
-            provider_icon_variant()
-        ))
-        .size(22),
+        widget::icon::icon(provider_icon_handle(ProviderId::Claude, icon_style)).size(22),
         widget::icon::icon(app_icon_handle()).size(48),
-        widget::icon::icon(provider_icon_handle(
-            ProviderId::Codex,
-            provider_icon_variant()
-        ))
-        .size(22),
+        widget::icon::icon(provider_icon_handle(ProviderId::Codex, icon_style)).size(22),
     ]
     .spacing(12)
     .align_y(Alignment::Center);

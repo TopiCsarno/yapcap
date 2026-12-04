@@ -1,9 +1,10 @@
 use super::{
     AccountSelectionStatus, AppModel, Config, Id, Message, PagerDirection, PanelIconStyle,
-    PanelValueDisplay, PopupRoute, ProviderId, ProviderRefreshResult, ResetTimeFormat, Size, Task,
-    UpdateStatus, UsageAmountFormat, app_popup, demo_env, destroy_popup, format_retry_delay,
-    panel_button_size, popup_view, refresh_provider_account_statuses_task, registry, runtime,
-    select_provider, update_retry_delay, update_retry_task,
+    PanelValueDisplay, PopupRoute, ProviderIconStyle, ProviderId, ProviderRefreshResult,
+    ResetTimeFormat, Size, Task, UpdateStatus, UsageAmountFormat, app_popup, demo_env,
+    destroy_popup, format_retry_delay, panel_button_size, popup_view,
+    refresh_provider_account_statuses_task, registry, runtime, select_provider, update_retry_delay,
+    update_retry_task,
 };
 use crate::config::APP_ID;
 use crate::shared_state::{self, ProviderRefreshRequest, RefreshRequestReason};
@@ -473,6 +474,20 @@ impl AppModel {
             "panel value display setting changed"
         );
         self.sync_panel_suggested_bounds();
+        Task::none()
+    }
+
+    pub(super) fn set_provider_icon_style(&mut self, style: ProviderIconStyle) -> Task<Message> {
+        let previous = self.config.provider_icon_style;
+        self.write_config(|new_config| {
+            new_config.provider_icon_style = style;
+        });
+        tracing::info!(
+            process_id = %self.process_info.id,
+            previous = ?previous,
+            style = ?style,
+            "provider icon style setting changed"
+        );
         Task::none()
     }
 

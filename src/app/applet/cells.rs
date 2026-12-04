@@ -62,6 +62,7 @@ pub(in crate::app) fn panel_indicator<'a>(
     let indicator = |cell: &PanelCell<'_>| {
         applet_indicator(
             cell.account.provider,
+            config.provider_icon_style,
             cell.layout,
             cell.value_text.clone(),
             options,

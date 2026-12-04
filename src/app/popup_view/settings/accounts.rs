@@ -16,7 +16,7 @@ use self::rows::{
 use super::super::{
     Alignment, AppState, Config, DetectionSnapshot, Element, Length, Message, ProviderId,
     ProviderLoginStates, component_container_style, container, detected_without_accounts, fl,
-    provider_icon_handle, provider_icon_variant, row, settings_block_enabled, widget,
+    provider_icon_handle, row, settings_block_enabled, widget,
 };
 use crate::providers::cursor::CursorScanState;
 use crate::providers::interface::{ProviderAccountFacts, ProviderLoginKind};
@@ -48,7 +48,11 @@ pub(super) fn provider_settings_view<'a>(
 
     let provider_title = container(
         row![
-            widget::icon::icon(provider_icon_handle(provider_id, provider_icon_variant())).size(22),
+            widget::icon::icon(provider_icon_handle(
+                provider_id,
+                config.provider_icon_style
+            ))
+            .size(22),
             widget::text(provider_id.label()).size(18),
         ]
         .spacing(10)

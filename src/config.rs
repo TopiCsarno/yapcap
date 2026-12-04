@@ -32,6 +32,8 @@ pub struct Config {
     pub panel_value_display: PanelValueDisplay,
     #[serde(default = "default_panel_font_size")]
     pub panel_font_size: u16,
+    #[serde(default)]
+    pub provider_icon_style: ProviderIconStyle,
     #[serde(default = "default_selected_provider")]
     pub selected_provider: ProviderId,
     #[serde(default = "default_provider_visibility_mode")]
@@ -155,6 +157,7 @@ impl Default for Config {
             pinned_quota_groups: BTreeMap::new(),
             panel_value_display: PanelValueDisplay::default(),
             panel_font_size: default_panel_font_size(),
+            provider_icon_style: ProviderIconStyle::default(),
             selected_provider: ProviderId::Codex,
             provider_visibility_mode: ProviderVisibilityMode::UserManaged,
             codex_enablement: ProviderEnablement::Auto,
@@ -446,6 +449,14 @@ pub enum PanelValueDisplay {
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
+pub enum ProviderIconStyle {
+    #[default]
+    Color,
+    Monochrome,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum ResetTimeFormat {
     #[default]
     Relative,
@@ -722,6 +733,7 @@ pub fn write_changed_config_entries(
         pinned_quota_groups,
         panel_value_display,
         panel_font_size,
+        provider_icon_style,
         selected_provider,
         provider_visibility_mode,
         codex_enablement,
@@ -798,6 +810,7 @@ pub fn write_changed_config_entries(
     set_changed!(pinned_quota_groups);
     set_changed!(panel_value_display);
     set_changed!(panel_font_size);
+    set_changed!(provider_icon_style);
     set_changed!(selected_provider);
     set_changed!(provider_visibility_mode);
     set_changed!(codex_enablement);

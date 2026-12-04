@@ -24,7 +24,7 @@ mod window;
 pub(crate) use self::applet::applet_settings;
 use self::applet::{applet_button, panel_button_size, panel_indicator, select_provider};
 use self::popup_view::ProviderLoginStates;
-use self::provider_assets::{provider_icon_handle, provider_icon_variant};
+use self::provider_assets::provider_icon_handle;
 use self::refresh::refresh_provider_account_statuses_task;
 use self::refresh_scheduling::ProviderRefreshBatch;
 use self::window::{
@@ -32,8 +32,8 @@ use self::window::{
 };
 use crate::config::{
     APP_ID, Config, ManagedClaudeAccountConfig, ManagedCodexAccountConfig,
-    ManagedCursorAccountConfig, PanelIconStyle, PanelValueDisplay, ResetTimeFormat,
-    UsageAmountFormat,
+    ManagedCursorAccountConfig, PanelIconStyle, PanelValueDisplay, ProviderIconStyle,
+    ResetTimeFormat, UsageAmountFormat,
 };
 use crate::demo_env;
 use crate::model::{
@@ -248,6 +248,7 @@ pub enum Message {
     SetPanelIconStyle(PanelIconStyle),
     TogglePinnedQuotaGroup(ProviderId, String),
     SetPanelValueDisplay(PanelValueDisplay),
+    SetProviderIconStyle(ProviderIconStyle),
     SetPanelFontSize(u16),
     CheckUpdates,
     UpdateChecked {
@@ -615,6 +616,9 @@ impl AppModel {
             }
             Message::SetPanelValueDisplay(display) => {
                 return Some(self.set_panel_value_display(display));
+            }
+            Message::SetProviderIconStyle(style) => {
+                return Some(self.set_provider_icon_style(style));
             }
             Message::SetPanelFontSize(value) => {
                 return Some(self.set_panel_font_size(value));

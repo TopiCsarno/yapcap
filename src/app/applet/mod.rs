@@ -15,8 +15,8 @@ use super::provider_assets::app_icon_handle;
 use super::{
     APPLET_BAR_WIDTH_HEIGHT_MULTIPLIER, APPLET_ICON_GAP, Alignment, AppModel, AppState, Config,
     CosmicButton, CosmicConfigEntry, Element, Length, Limits, Message, PanelIconStyle,
-    PanelValueDisplay, ProviderId, Size, UsageAmountFormat, progress_bar, provider_icon_handle,
-    provider_icon_variant, row, usage_display, widget,
+    PanelValueDisplay, ProviderIconStyle, ProviderId, Size, UsageAmountFormat, progress_bar,
+    provider_icon_handle, row, usage_display, widget,
 };
 use crate::model::AppletWindows;
 
@@ -120,6 +120,7 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
 
 fn applet_indicator<'a>(
     provider: ProviderId,
+    icon_style: ProviderIconStyle,
     layout: AppletBarLayout,
     value_text: String,
     options: PanelDisplayOptions,
@@ -128,21 +129,20 @@ fn applet_indicator<'a>(
     let (suggested_w, suggested_h) = core.applet.suggested_size(false);
     let compact_px = suggested_w.min(suggested_h);
     let logo_size_px = compact_px.saturating_sub(8).max(11);
-    let logo_size = f32::from(logo_size_px);
     let bar_width = applet_bar_width(suggested_w, suggested_h);
     let bars = applet_bar_column(layout, bar_width);
     let value = applet_value_cell(value_text, options.font_size);
 
     match options.style {
         PanelIconStyle::LogoAndBars => {
-            row![provider_logo(provider, logo_size_px, logo_size), bars,]
+            row![provider_logo(provider, icon_style, logo_size_px), bars,]
                 .spacing(6)
                 .align_y(Alignment::Center)
                 .into()
         }
         PanelIconStyle::BarsOnly => bars,
         PanelIconStyle::LogoAndPercent => {
-            row![provider_logo(provider, logo_size_px, logo_size), value,]
+            row![provider_logo(provider, icon_style, logo_size_px), value,]
                 .spacing(6)
                 .align_y(Alignment::Center)
                 .into()
@@ -153,10 +153,11 @@ fn applet_indicator<'a>(
 
 pub(super) fn provider_logo<'a>(
     provider: ProviderId,
+    icon_style: ProviderIconStyle,
     logo_size_px: u16,
-    logo_size: f32,
 ) -> Element<'a, Message> {
-    widget::icon::icon(provider_icon_handle(provider, provider_icon_variant()))
+    let logo_size = f32::from(logo_size_px);
+    widget::icon::icon(provider_icon_handle(provider, icon_style))
         .size(logo_size_px)
         .width(Length::Fixed(logo_size))
         .height(Length::Fixed(logo_size))

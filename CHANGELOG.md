@@ -30,17 +30,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Coding endpoint returns no usable usage data, YapCap queries
   `https://api.moonshot.ai/v1/users/me/balance` and shows the available balance
   (including a zero balance) as **Credits**.
+- Added a provider icon style setting: brand-colored logos where the brand has
+  colors, or monochrome logos that follow the theme's text color.
 
 ### Fixed
 
 - Fixed invisible back-button text in the Kimi popup under light COSMIC themes
   by replacing the hardcoded white color with the theme's component foreground
   color.
+- Fixed panel and popup usage bars that were nearly invisible on themes whose
+  panel color is derived from the accent: bars are now outlined meters whose
+  fill and outline are chosen to keep at least 3:1 contrast with the surface.
+- Fixed monochrome provider logos following the desktop theme instead of the
+  panel theme, which hid them when the panel used a different light/dark mode.
 
 ### Changed
 
 - The Claude weekly window is now the primary panel value.
-- When displaying all accounts, refresh each account instead of only the selected one.
+- Refresh every account shown in the panel instead of only the selected one.
+- Usage bars turn warning- and danger-colored at 80% and 95% used when those
+  colors stay legible on the surface.
 
 ## [0.6.0] - 2026-09-03
 

@@ -29,6 +29,7 @@ impl Config {
             }
             "panel_value_display" => self.panel_value_display = update.panel_value_display,
             "panel_font_size" => self.panel_font_size = update.panel_font_size,
+            "provider_icon_style" => self.provider_icon_style = update.provider_icon_style,
             "selected_provider" => self.selected_provider = update.selected_provider,
             "provider_visibility_mode" => {
                 self.provider_visibility_mode = update.provider_visibility_mode;

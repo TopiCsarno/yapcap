@@ -202,6 +202,14 @@
     <keyword xml:lang="pl">Aplet</keyword>
   </keywords>
   <releases>
+    <release type="stable" version="1.0.0" date="2026-12-04">
+      <description>
+        <p>Renames YapCap to Tanken with a new logo, and migrates existing YapCap accounts and settings on first start.</p>
+        <p>Adds Synthetic, Command Code, and OpenRouter providers, a Moonshot balance fallback for Kimi, and Antigravity Pro tier detection.</p>
+        <p>Shows every enabled provider in the panel by default, with a per-provider panel toggle and extra-account cells.</p>
+        <p>Adds high-contrast usage meters, brand-color or monochrome provider icons, and quota-group pinning.</p>
+      </description>
+    </release>
     <release type="stable" version="0.6.0" date="2026-09-03">
       <description>
         <p>Adds Google Antigravity as a provider with Google OAuth login and grouped usage windows.</p>

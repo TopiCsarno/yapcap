@@ -25,6 +25,17 @@ pub fn format_provider_cost(cost: &ProviderCost) -> (String, String) {
     (line, iso_tooltip(&kind))
 }
 
+#[must_use]
+pub fn format_credit_balance(cost: &ProviderCost) -> String {
+    match classify_units(&cost.units) {
+        kind @ SymbolKind::Mapped { .. } => fmt_amount(&kind, cost.used),
+        SymbolKind::UnknownCodeSuffix(_) if cost.used.fract() == 0.0 => {
+            format!("{:.0}", cost.used)
+        }
+        SymbolKind::UnknownCodeSuffix(_) => format!("{:.2}", cost.used),
+    }
+}
+
 fn classify_units(raw: &str) -> SymbolKind {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -161,5 +172,39 @@ mod tests {
         assert_eq!(iso, "USD");
         assert!(line.starts_with("$ "));
         assert!(line.ends_with(" spent"));
+    }
+
+    #[test]
+    fn credit_balance_uses_currency_symbol_for_currency_units() {
+        let cost = ProviderCost {
+            used: 40.577,
+            limit: None,
+            units: "USD".into(),
+        };
+        assert_eq!(format_credit_balance(&cost), "$ 40.58");
+
+        let zero = ProviderCost {
+            used: 0.0,
+            limit: None,
+            units: "USD".into(),
+        };
+        assert_eq!(format_credit_balance(&zero), "$ 0.00");
+    }
+
+    #[test]
+    fn credit_balance_keeps_plain_number_for_credit_units() {
+        let whole = ProviderCost {
+            used: 25.0,
+            limit: None,
+            units: "credits".into(),
+        };
+        assert_eq!(format_credit_balance(&whole), "25");
+
+        let fractional = ProviderCost {
+            used: 12.345,
+            limit: None,
+            units: "credits".into(),
+        };
+        assert_eq!(format_credit_balance(&fractional), "12.35");
     }
 }

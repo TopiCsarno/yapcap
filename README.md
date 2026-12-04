@@ -6,11 +6,11 @@
 
 <img src="resources/screenshots/screenshot-hero.png" alt="Tanken panel applet" width="780" />
 
-[![CI](https://github.com/Ashex/yapcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ashex/yapcap/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/tag/Ashex/yapcap?label=release&sort=semver)](https://github.com/Ashex/yapcap/releases/latest)
+[![CI](https://github.com/Ashex/tanken/actions/workflows/ci.yml/badge.svg)](https://github.com/Ashex/tanken/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/Ashex/tanken?label=release&sort=semver)](https://github.com/Ashex/tanken/releases/latest)
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-[Report a bug](https://github.com/Ashex/yapcap/issues)
+[Report a bug](https://github.com/Ashex/tanken/issues)
 
 Tanken is a fork of [YapCap](https://github.com/TopiCsarno/yapcap) by Topi Csarno.
 
@@ -168,14 +168,14 @@ sudo apt install ./tanken_*.deb
 sudo rpm -i ./tanken_*.rpm
 ```
 
-Download packages from the [latest release](https://github.com/Ashex/yapcap/releases/latest).
+Download packages from the [latest release](https://github.com/Ashex/tanken/releases/latest).
 
 ### From source
 
 Requires COSMIC development dependencies, a Rust toolchain, and `just`. The [CI workflow](.github/workflows/ci.yml) lists the system packages used for Ubuntu builds. `just install` installs under `~/.local` and adds Tanken to the panel configuration.
 
 ```bash
-git clone https://github.com/Ashex/yapcap
+git clone https://github.com/Ashex/tanken
 cd tanken
 just install
 ```

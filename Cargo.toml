@@ -4,7 +4,7 @@ version = "0.6.0"
 edition = "2024"
 license = "MPL-2.0"
 description = "COSMIC panel applet for Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, OpenRouter, and Grok usage"
-repository = "https://github.com/Ashex/yapcap"
+repository = "https://github.com/Ashex/tanken"
 
 [package.metadata.deb]
 name = "tanken"

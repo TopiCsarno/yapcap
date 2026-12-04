@@ -193,7 +193,9 @@ about-links = Links
 about-repository = Repository
 about-support = Support
 about-developer = Developer
-about-developer-name = TopiCsarno
+about-developer-name = Ashex
+about-credits = Credits
+about-original-author = Based on YapCap by Tamás Csarnó (TopiCsarno)
 about-license = License
 about-license-name = MPL-2.0-only
 

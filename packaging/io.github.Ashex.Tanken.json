@@ -42,7 +42,7 @@
       "sources": [
         {
           "type": "git",
-          "url": "https://github.com/Ashex/yapcap.git",
+          "url": "https://github.com/Ashex/tanken.git",
           "commit": "9f40647fd60db17bfb52dd9ef58019787453c000"
         },
         "cargo-sources.json"

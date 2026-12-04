@@ -786,18 +786,18 @@ fn panel_flag_message_requests_batch_safe_owner_refresh() {
 #[test]
 fn panel_flag_message_preserves_demo_radio_selection() {
     let mut env = crate::test_support::test_env();
-    env.set("YAPCAP_DEMO", "1");
+    env.set("TANKEN_DEMO", "1");
     let mut app = test_app(None);
     crate::demo_env::apply_config(&mut app.config);
     crate::demo_env::apply(&app.config, &mut app.state);
     let selected_ids = app.config.selected_codex_account_ids.clone();
     let state = app.state.clone();
     let mut expected_flags = app.config.panel_codex_account_ids.clone();
-    expected_flags.push("yapcap-demo:codex-free".to_string());
+    expected_flags.push("tanken-demo:codex-free".to_string());
 
     let _ = app.handle_message(Message::ToggleAccountPanelFlag(
         ProviderId::Codex,
-        "yapcap-demo:codex-free".to_string(),
+        "tanken-demo:codex-free".to_string(),
     ));
 
     assert_eq!(app.config.panel_codex_account_ids, expected_flags);
@@ -872,20 +872,20 @@ fn panel_flag_disable_clears_flags_and_reenable_does_not_restore_them() {
 #[test]
 fn demo_codex_account_selection_keeps_account_rows() {
     let mut env = crate::test_support::test_env();
-    env.set("YAPCAP_DEMO", "1");
+    env.set("TANKEN_DEMO", "1");
     let mut app = test_app(None);
     crate::demo_env::apply_config(&mut app.config);
     crate::demo_env::apply(&app.config, &mut app.state);
 
     let task = app.handle_message(Message::ToggleAccountSelection(
         ProviderId::Codex,
-        "yapcap-demo:codex-free".to_string(),
+        "tanken-demo:codex-free".to_string(),
     ));
 
     assert_eq!(task.units(), 0);
     assert_eq!(
         app.config.selected_account_ids(ProviderId::Codex),
-        ["yapcap-demo:codex-free"]
+        ["tanken-demo:codex-free"]
     );
     assert_eq!(app.state.accounts_for(ProviderId::Codex).len(), 2);
     assert_eq!(
@@ -893,18 +893,18 @@ fn demo_codex_account_selection_keeps_account_rows() {
             .provider(ProviderId::Codex)
             .unwrap()
             .selected_account_ids,
-        ["yapcap-demo:codex-free"]
+        ["tanken-demo:codex-free"]
     );
 
     let task = app.handle_message(Message::ToggleAccountSelection(
         ProviderId::Codex,
-        "yapcap-demo:codex-free".to_string(),
+        "tanken-demo:codex-free".to_string(),
     ));
 
     assert_eq!(task.units(), 0);
     assert_eq!(
         app.config.selected_account_ids(ProviderId::Codex),
-        ["yapcap-demo:codex-free"]
+        ["tanken-demo:codex-free"]
     );
     assert_eq!(app.state.accounts_for(ProviderId::Codex).len(), 2);
     assert_eq!(
@@ -912,7 +912,7 @@ fn demo_codex_account_selection_keeps_account_rows() {
             .provider(ProviderId::Codex)
             .unwrap()
             .selected_account_ids,
-        ["yapcap-demo:codex-free"]
+        ["tanken-demo:codex-free"]
     );
 }
 
@@ -1257,7 +1257,7 @@ pub(super) fn persist_config(app: &mut AppModel) {
 }
 
 pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
-    let lock_path = std::env::temp_dir().join("yapcap-test-unused-owner.lock");
+    let lock_path = std::env::temp_dir().join("tanken-test-unused-owner.lock");
     AppModel {
         core: cosmic::Core::default(),
         popup: None,
@@ -1391,7 +1391,7 @@ fn codex_account(id: &str) -> ManagedCodexAccountConfig {
     ManagedCodexAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        codex_home: PathBuf::from("/tmp/yapcap/codex-1"),
+        codex_home: PathBuf::from("/tmp/tanken/codex-1"),
         email: Some("user@example.com".to_string()),
         provider_account_id: None,
         created_at: Utc::now(),
@@ -1404,7 +1404,7 @@ fn claude_account(id: &str) -> ManagedClaudeAccountConfig {
     ManagedClaudeAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        config_dir: PathBuf::from("/tmp/yapcap/claude"),
+        config_dir: PathBuf::from("/tmp/tanken/claude"),
         email: Some(format!("{id}@example.com")),
         organization: None,
         subscription_type: None,
@@ -1419,7 +1419,7 @@ fn cursor_account(id: &str, email: &str) -> ManagedCursorAccountConfig {
         id: id.to_string(),
         email: email.to_string(),
         label: email.to_string(),
-        account_root: PathBuf::from("/tmp/yapcap/cursor"),
+        account_root: PathBuf::from("/tmp/tanken/cursor"),
         display_name: None,
         plan: None,
         created_at: Utc::now(),
@@ -1432,7 +1432,7 @@ fn gemini_account(id: &str) -> ManagedGeminiAccountConfig {
     ManagedGeminiAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        account_root: PathBuf::from("/tmp/yapcap/gemini"),
+        account_root: PathBuf::from("/tmp/tanken/gemini"),
         email: format!("{id}@example.com"),
         sub: id.to_string(),
         hd: None,
@@ -1503,7 +1503,7 @@ fn antigravity_account(id: &str) -> crate::config::ManagedAntigravityAccountConf
     crate::config::ManagedAntigravityAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
-        account_root: PathBuf::from("/tmp/yapcap/antigravity"),
+        account_root: PathBuf::from("/tmp/tanken/antigravity"),
         email: format!("{id}@example.com"),
         sub: id.to_string(),
         last_tier_id: None,
@@ -1581,7 +1581,7 @@ fn delete_account_requests_refresh_for_all_providers() {
     for provider in ProviderId::ALL {
         let mut env = crate::test_support::test_env();
         let state_root = std::env::temp_dir().join(format!(
-            "yapcap-delete-account-test-{provider:?}-{}",
+            "tanken-delete-account-test-{provider:?}-{}",
             std::process::id()
         ));
         env.set("XDG_STATE_HOME", &state_root);
@@ -1753,7 +1753,7 @@ fn delete_account_requests_refresh_for_all_providers() {
 
 fn refresh_owner(name: &str) -> RefreshOwner {
     let lock_path = std::env::temp_dir().join(format!(
-        "yapcap-app-refresh-owner-{name}-{}.lock",
+        "tanken-app-refresh-owner-{name}-{}.lock",
         std::process::id()
     ));
     match crate::refresh_owner::try_acquire(lock_path).unwrap() {

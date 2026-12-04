@@ -107,24 +107,24 @@ pub fn try_acquire(lock_path: PathBuf) -> io::Result<RefreshOwnerAttempt> {
 }
 
 #[derive(Debug)]
-pub struct ConfigWriteLock {
+pub struct FileLock {
     file: File,
 }
 
-impl Drop for ConfigWriteLock {
+impl Drop for FileLock {
     fn drop(&mut self) {
         let _ = unlock(&self.file);
     }
 }
 
-pub fn lock_config_writes(paths: &AppPaths) -> io::Result<ConfigWriteLock> {
-    lock_config_writes_at(&paths.state_dir.join("config-write.lock"))
+pub fn lock_config_writes(paths: &AppPaths) -> io::Result<FileLock> {
+    lock_file_exclusive(&paths.state_dir.join("config-write.lock"))
 }
 
-fn lock_config_writes_at(path: &Path) -> io::Result<ConfigWriteLock> {
+pub(crate) fn lock_file_exclusive(path: &Path) -> io::Result<FileLock> {
     let file = open_lock_file(path)?;
     lock_blocking(&file)?;
-    Ok(ConfigWriteLock { file })
+    Ok(FileLock { file })
 }
 
 fn process_id() -> String {
@@ -286,14 +286,14 @@ mod tests {
     }
 
     #[test]
-    fn config_write_lock_blocks_until_holder_drops() {
+    fn exclusive_file_lock_blocks_until_holder_drops() {
         let path = temp_lock_path();
-        let holder = lock_config_writes_at(&path).unwrap();
+        let holder = lock_file_exclusive(&path).unwrap();
         let (tx, rx) = mpsc::channel();
         let waiting_path = path.clone();
 
         let handle = std::thread::spawn(move || {
-            let _lock = lock_config_writes_at(&waiting_path).unwrap();
+            let _lock = lock_file_exclusive(&waiting_path).unwrap();
             tx.send(()).unwrap();
         });
 

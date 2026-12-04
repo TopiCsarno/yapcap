@@ -12,6 +12,7 @@
 - `error.rs` defines application error types and user-facing error conversion.
 - `i18n.rs` initializes embedded translations.
 - `key_authentication.rs` handles shared API-key account behavior.
+- `legacy_migration.rs` copies YapCap state and COSMIC config into the Tanken locations once at startup.
 - `logging.rs` initializes file logging.
 - `model.rs` defines shared usage and application state types.
 - `provider_enablement.rs` manages provider enablement preferences.

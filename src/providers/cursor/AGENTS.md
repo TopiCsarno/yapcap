@@ -1,7 +1,7 @@
 # Cursor Provider
 
 - `mod.rs` exposes Cursor provider operations.
-- `discovery.rs` lists valid YapCap-managed accounts from stored metadata and tokens; installation detection lives in `src/detection.rs`.
+- `discovery.rs` lists valid Tanken-managed accounts from stored metadata and tokens; installation detection lives in `src/detection.rs`.
 - `identity.rs` derives account identity from Cursor credentials.
 - `maintenance.rs` handles cleanup and maintenance of managed Cursor state.
 - `refresh.rs` fetches Cursor usage and refreshes managed data.

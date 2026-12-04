@@ -73,14 +73,14 @@ fn temp_state_root(name: &str) -> std::path::PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let path = std::env::temp_dir().join(format!("yapcap-refresh-{name}-{nanos}"));
+    let path = std::env::temp_dir().join(format!("tanken-refresh-{name}-{nanos}"));
     fs::create_dir_all(&path).unwrap();
     path
 }
 
 fn test_env_without_demo() -> test_support::TestEnv {
     let mut env = test_support::test_env();
-    env.remove("YAPCAP_DEMO");
+    env.remove("TANKEN_DEMO");
     env
 }
 

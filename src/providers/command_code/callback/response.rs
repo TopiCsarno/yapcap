@@ -27,7 +27,7 @@ pub(super) async fn complete(stream: &mut TcpStream, success: bool) {
         "Command Code sign-in was denied or failed"
     };
     let body = format!(
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Command Code sign-in</title><h1>{heading}</h1><p>Return to YapCap. You can close this tab.</p></html>"
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Command Code sign-in</title><h1>{heading}</h1><p>Return to Tanken. You can close this tab.</p></html>"
     );
     send(stream, 200, "text/html; charset=utf-8", "", &body).await;
 }

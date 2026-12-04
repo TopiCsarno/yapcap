@@ -91,7 +91,7 @@ pub(super) async fn check_and_notify(
     }
     let status = tokio::process::Command::new("notify-send")
         .args([
-            "--app-name=YapCap",
+            "--app-name=Tanken",
             "--urgency=critical",
             "--expire-time=0",
             &crate::fl!("codex-reset-alert-title"),

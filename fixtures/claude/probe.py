@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Hit Anthropic OAuth usage and token endpoints (same URLs and shapes as yapcap Claude provider).
+"""Hit Anthropic OAuth usage and token endpoints (same URLs and shapes as tanken Claude provider).
 
 Writes recordings into this directory as oauth_token_response.json and oauth_usage_response.json.
 Output JSON may contain OAuth tokens; do not publish or commit unredacted captures.
 
 Credentials (later wins per field: file, then environment):
-  YapCap state: $XDG_STATE_HOME/yapcap/claude-accounts/<account-id>/tokens.json
+  Tanken state: $XDG_STATE_HOME/tanken/claude-accounts/<account-id>/tokens.json
     (same layout as the app; falls back to ~/.local/state if XDG_STATE_HOME is unset).
     Also accepts token.json in that directory.
   Environment (optional overrides):
-    CLAUDE_REFRESH_TOKEN or YAPCAP_CLAUDE_REFRESH_TOKEN
-    CLAUDE_ACCESS_TOKEN or YAPCAP_CLAUDE_ACCESS_TOKEN
+    CLAUDE_REFRESH_TOKEN or TANKEN_CLAUDE_REFRESH_TOKEN
+    CLAUDE_ACCESS_TOKEN or TANKEN_CLAUDE_ACCESS_TOKEN
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ TOKENS_NAMES = ("tokens.json", "token.json")
 def _default_claude_accounts_dir() -> Path:
     xdg = os.environ.get("XDG_STATE_HOME", "").strip()
     base = Path(xdg) if xdg else Path.home() / ".local" / "state"
-    return base / "yapcap" / "claude-accounts"
+    return base / "tanken" / "claude-accounts"
 
 
 def _pick_tokens_file(
@@ -216,7 +216,7 @@ def main() -> int:
         "--claude-accounts-dir",
         type=Path,
         default=default_accounts,
-        help=f"YapCap claude-accounts root (default: {default_accounts})",
+        help=f"Tanken claude-accounts root (default: {default_accounts})",
     )
     p.add_argument(
         "--tokens-file",
@@ -233,7 +233,7 @@ def main() -> int:
     p.add_argument(
         "--no-local-state",
         action="store_true",
-        help="Do not read tokens from YapCap state; use environment only",
+        help="Do not read tokens from Tanken state; use environment only",
     )
     p.add_argument("--token-only", action="store_true", help="Only POST token endpoint")
     p.add_argument("--usage-only", action="store_true", help="Only GET usage endpoint")
@@ -266,8 +266,8 @@ def main() -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
 
-    refresh = _env("CLAUDE_REFRESH_TOKEN", "YAPCAP_CLAUDE_REFRESH_TOKEN") or refresh
-    access = _env("CLAUDE_ACCESS_TOKEN", "YAPCAP_CLAUDE_ACCESS_TOKEN") or access
+    refresh = _env("CLAUDE_REFRESH_TOKEN", "TANKEN_CLAUDE_REFRESH_TOKEN") or refresh
+    access = _env("CLAUDE_ACCESS_TOKEN", "TANKEN_CLAUDE_ACCESS_TOKEN") or access
 
     rec: dict[str, Any] | None = None
 
@@ -275,8 +275,8 @@ def main() -> int:
         if not args.usage_only:
             if not refresh:
                 print(
-                    "error: no refresh_token (log in with YapCap or set "
-                    "CLAUDE_REFRESH_TOKEN / YAPCAP_CLAUDE_REFRESH_TOKEN)",
+                    "error: no refresh_token (log in with Tanken or set "
+                    "CLAUDE_REFRESH_TOKEN / TANKEN_CLAUDE_REFRESH_TOKEN)",
                     file=sys.stderr,
                 )
                 return 1
@@ -290,7 +290,7 @@ def main() -> int:
         elif not access:
             print(
                 "error: --usage-only needs access_token in state or "
-                "CLAUDE_ACCESS_TOKEN / YAPCAP_CLAUDE_ACCESS_TOKEN",
+                "CLAUDE_ACCESS_TOKEN / TANKEN_CLAUDE_ACCESS_TOKEN",
                 file=sys.stderr,
             )
             return 1

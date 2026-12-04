@@ -16,7 +16,7 @@ fn openrouter_login_uses_the_openrouter_opencode_credential_for_prefill() {
         r#"{"openrouter":{"type":"api","key":"fake-openrouter-key"}}"#,
     )
     .unwrap();
-    env.set("YAPCAP_OPENCODE_AUTH_PATH", &auth_path);
+    env.set("TANKEN_OPENCODE_AUTH_PATH", &auth_path);
     let mut app = test_app();
 
     let _ = start_login::<OpenRouterLoginFlow>(&mut app);

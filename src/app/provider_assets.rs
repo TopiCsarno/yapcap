@@ -12,7 +12,7 @@ pub fn provider_icon_handle(provider: ProviderId, style: ProviderIconStyle) -> H
 }
 
 pub fn app_icon_handle() -> Handle {
-    icon::from_svg_bytes(include_bytes!("../../resources/icon.svg"))
+    icon::from_svg_bytes(include_bytes!("../../resources/tanken.svg"))
 }
 
 fn color_icon(provider: ProviderId) -> Option<&'static [u8]> {

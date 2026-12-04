@@ -1,5 +1,5 @@
 ## Header
-app-title = YapCap
+app-title = Tanken
 refresh-now = Odśwież
 about-tooltip = Otwórz o programie
 manage-providers-tooltip = Zarządzaj usługodawcami
@@ -193,7 +193,7 @@ about-license-name = MPL-2.0-only
 ## Update status
 update-checking = Wyszukiwanie aktualizacji…
 update-available-title = Dostępna nowa wersja
-update-available-detail = YapCap { $version } jest gotowa do pobrania.
+update-available-detail = Tanken { $version } jest gotowa do pobrania.
 update-dot-tooltip = Dostępna aktualizacja
 update-failed = Nieudane wyszukiwanie aktualizacji: { $reason }
 update-open-release = Zobacz wydanie { $version } ↗
@@ -221,7 +221,7 @@ extra-usage-disabled = Zablokowane
 credits-label = Kredyty
 credits-available = { $balance } dostępne
 codex-reset-alert-title = Dostępny nowy reset limitu Codex
-codex-reset-alert-body = Nowe resety limitu ({ $count }) dla konta { $account }. Otwórz YapCap i wybierz „Użyj resetu…” przy tym koncie.
+codex-reset-alert-body = Nowe resety limitu ({ $count }) dla konta { $account }. Otwórz Tanken i wybierz „Użyj resetu…” przy tym koncie.
 codex-reset-alert-expiry = Najbliższy termin ważności: { $date }.
 codex-reset-popup-title = Dostępne resety limitu Codex: { $count }
 codex-reset-popup-action = Wybierz „Użyj resetu…”, aby użyć jednego.

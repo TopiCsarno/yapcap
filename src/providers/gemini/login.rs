@@ -22,7 +22,7 @@ use tokio::net::{TcpListener, TcpStream};
 const SUCCESS_PAGE_BODY: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Gemini sign-in</title></head>\
      <body style=\"font-family: sans-serif; padding: 32px;\">\
      <h1>Signed in to Gemini</h1>\
-     <p>You can close this tab and return to YapCap.</p>\
+     <p>You can close this tab and return to Tanken.</p>\
      </body></html>";
 
 #[derive(Debug, Clone)]
@@ -403,7 +403,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("yapcap-gemini-login-{name}-{nanos}"));
+        let path = std::env::temp_dir().join(format!("tanken-gemini-login-{name}-{nanos}"));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -487,7 +487,7 @@ mod tests {
         assert!(success.account.account_root.join("metadata.json").exists());
         assert!(success.account.account_root.join("tokens.json").exists());
 
-        let storage = ProviderAccountStorage::new(state_root.join("yapcap/gemini-accounts"));
+        let storage = ProviderAccountStorage::new(state_root.join("tanken/gemini-accounts"));
         let tokens = storage.load_tokens("gemini-test").unwrap();
         assert_eq!(tokens.access_token, "access-1");
         assert_eq!(tokens.refresh_token, "refresh-1");
@@ -532,7 +532,7 @@ mod tests {
 
         assert_eq!(second.account.id, "gemini-existing");
         assert!(!second.account.account_root.ends_with("gemini-new"));
-        let storage = ProviderAccountStorage::new(state_root.join("yapcap/gemini-accounts"));
+        let storage = ProviderAccountStorage::new(state_root.join("tanken/gemini-accounts"));
         let tokens = storage.load_tokens("gemini-existing").unwrap();
         assert_eq!(tokens.access_token, "access-2");
         assert!(storage.load_tokens("gemini-new").is_err());

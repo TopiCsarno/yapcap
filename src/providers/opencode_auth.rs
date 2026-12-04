@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const OPENCODE_AUTH_PATH_ENV: &str = "YAPCAP_OPENCODE_AUTH_PATH";
+pub const OPENCODE_AUTH_PATH_ENV: &str = "TANKEN_OPENCODE_AUTH_PATH";
 pub const OPENCODE_AUTH_CONTENT_ENV: &str = "OPENCODE_AUTH_CONTENT";
 
 pub enum OpenCodeCredential {

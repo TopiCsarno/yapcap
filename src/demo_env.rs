@@ -18,25 +18,25 @@ use std::sync::Once;
 
 mod command_code;
 
-const DEMO_ENV: &str = "YAPCAP_DEMO";
-const DEMO_ID_PREFIX: &str = "yapcap-demo:";
-const CODEX_PRO_ID: &str = "yapcap-demo:codex-pro";
-const CODEX_FREE_ID: &str = "yapcap-demo:codex-free";
-const CLAUDE_PRIMARY_ID: &str = "yapcap-demo:claude-primary";
-const CLAUDE_MAX_ID: &str = "yapcap-demo:claude-max";
-const CURSOR_PRIMARY_ID: &str = "yapcap-demo:cursor-primary";
-const GEMINI_PRIMARY_ID: &str = "yapcap-demo:gemini-primary";
-const COPILOT_FREE_ID: &str = "yapcap-demo:copilot-casey-free";
-const COPILOT_PRO_ID: &str = "yapcap-demo:copilot-morgan-pro";
-const MINIMAX_PRIMARY_ID: &str = "yapcap-demo:minimax-primary";
-const KIMI_PRIMARY_ID: &str = "yapcap-demo:kimi-primary";
-const ANTIGRAVITY_PRIMARY_ID: &str = "yapcap-demo:antigravity-primary";
-const ANTIGRAVITY_FREE_ID: &str = "yapcap-demo:antigravity-free";
-const OPENCODE_GO_ID: &str = "yapcap-demo:opencode-go";
-const GROK_PRIMARY_ID: &str = "yapcap-demo:grok-primary";
-const ZAI_PRIMARY_ID: &str = "yapcap-demo:zai-coding-plan";
-const SYNTHETIC_PRIMARY_ID: &str = "yapcap-demo:synthetic-primary";
-const OPENROUTER_PRIMARY_ID: &str = "yapcap-demo:openrouter-primary";
+const DEMO_ENV: &str = "TANKEN_DEMO";
+const DEMO_ID_PREFIX: &str = "tanken-demo:";
+const CODEX_PRO_ID: &str = "tanken-demo:codex-pro";
+const CODEX_FREE_ID: &str = "tanken-demo:codex-free";
+const CLAUDE_PRIMARY_ID: &str = "tanken-demo:claude-primary";
+const CLAUDE_MAX_ID: &str = "tanken-demo:claude-max";
+const CURSOR_PRIMARY_ID: &str = "tanken-demo:cursor-primary";
+const GEMINI_PRIMARY_ID: &str = "tanken-demo:gemini-primary";
+const COPILOT_FREE_ID: &str = "tanken-demo:copilot-casey-free";
+const COPILOT_PRO_ID: &str = "tanken-demo:copilot-morgan-pro";
+const MINIMAX_PRIMARY_ID: &str = "tanken-demo:minimax-primary";
+const KIMI_PRIMARY_ID: &str = "tanken-demo:kimi-primary";
+const ANTIGRAVITY_PRIMARY_ID: &str = "tanken-demo:antigravity-primary";
+const ANTIGRAVITY_FREE_ID: &str = "tanken-demo:antigravity-free";
+const OPENCODE_GO_ID: &str = "tanken-demo:opencode-go";
+const GROK_PRIMARY_ID: &str = "tanken-demo:grok-primary";
+const ZAI_PRIMARY_ID: &str = "tanken-demo:zai-coding-plan";
+const SYNTHETIC_PRIMARY_ID: &str = "tanken-demo:synthetic-primary";
+const OPENROUTER_PRIMARY_ID: &str = "tanken-demo:openrouter-primary";
 
 fn env_truthy() -> bool {
     std::env::var(DEMO_ENV).is_ok_and(|value| {
@@ -1234,7 +1234,7 @@ fn demo_claude_accounts() -> Vec<ManagedClaudeAccountConfig> {
             label: "pro@example.com".to_string(),
             config_dir: demo_root().join("claude-primary"),
             email: Some("pro@example.com".to_string()),
-            organization: Some("YapCap".to_string()),
+            organization: Some("Tanken".to_string()),
             subscription_type: Some("pro".to_string()),
             created_at: now,
             updated_at: now,
@@ -1245,7 +1245,7 @@ fn demo_claude_accounts() -> Vec<ManagedClaudeAccountConfig> {
             label: "max@example.com".to_string(),
             config_dir: demo_root().join("claude-max"),
             email: Some("max@example.com".to_string()),
-            organization: Some("YapCap".to_string()),
+            organization: Some("Tanken".to_string()),
             subscription_type: Some("max".to_string()),
             created_at: now,
             updated_at: now,
@@ -1794,7 +1794,7 @@ mod tests {
 
         assert_eq!(
             config.selected_copilot_account_ids,
-            vec!["yapcap-demo:copilot-casey-free".to_string()]
+            vec!["tanken-demo:copilot-casey-free".to_string()]
         );
         assert_eq!(
             state
@@ -1808,7 +1808,7 @@ mod tests {
             .iter()
             .find(|account| {
                 account.provider == ProviderId::Copilot
-                    && account.account_id == "yapcap-demo:copilot-casey-free"
+                    && account.account_id == "tanken-demo:copilot-casey-free"
             })
             .and_then(|account| account.snapshot.as_ref())
             .expect("casey-free demo snapshot");
@@ -1826,7 +1826,7 @@ mod tests {
             .iter()
             .find(|account| {
                 account.provider == ProviderId::Copilot
-                    && account.account_id == "yapcap-demo:copilot-morgan-pro"
+                    && account.account_id == "tanken-demo:copilot-morgan-pro"
             })
             .and_then(|account| account.snapshot.as_ref())
             .expect("morgan-pro demo snapshot");

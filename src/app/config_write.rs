@@ -27,7 +27,7 @@ impl AppModel {
         true
     }
 
-    fn lock_config_writes(&self) -> Option<refresh_owner::ConfigWriteLock> {
+    fn lock_config_writes(&self) -> Option<refresh_owner::FileLock> {
         match refresh_owner::lock_config_writes(&crate::config::paths()) {
             Ok(lock) => Some(lock),
             Err(error) => {

@@ -14,7 +14,7 @@ fn kimi_login_uses_the_kimi_opencode_credential_for_prefill() {
         r#"{"kimi-for-coding":{"type":"api","key":"fake-kimi-key"}}"#,
     )
     .unwrap();
-    env.set("YAPCAP_OPENCODE_AUTH_PATH", &auth_path);
+    env.set("TANKEN_OPENCODE_AUTH_PATH", &auth_path);
     let mut app = test_app();
 
     let _ = start_login::<KimiLoginFlow>(&mut app);

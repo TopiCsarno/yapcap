@@ -1,9 +1,9 @@
 [Desktop Entry]
-Name=YapCap (debug)
+Name=Tanken (debug)
 Comment=Provider usage panel applet for COSMIC (debug build, demo mode)
 Type=Application
-Icon=io.github.TopiCsarno.YapCap
-Exec=env YAPCAP_DEMO=1 yapcap-debug
+Icon=io.github.Ashex.Tanken
+Exec=env TANKEN_DEMO=1 tanken-debug
 Terminal=false
 StartupNotify=true
 Categories=Utility;X-COSMIC;

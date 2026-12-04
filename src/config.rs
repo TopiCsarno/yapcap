@@ -17,7 +17,7 @@ mod watch_update;
 
 pub use panel_accounts::{dedupe_account_ids, migrate_panel_account_flags};
 
-pub const APP_ID: &str = "io.github.TopiCsarno.YapCap";
+pub const APP_ID: &str = "io.github.Ashex.Tanken";
 
 #[derive(Debug, Clone, CosmicConfigEntry, Serialize, Deserialize, Eq, PartialEq)]
 #[version = 700]
@@ -900,7 +900,35 @@ fn flatpak_var_app_subdir(segments: &[&str]) -> Option<PathBuf> {
     Some(path)
 }
 
+#[cfg(not(test))]
 fn cache_root_dir() -> PathBuf {
+    host_cache_root_dir()
+}
+
+#[cfg(test)]
+fn cache_root_dir() -> PathBuf {
+    test_scratch_root("XDG_CACHE_HOME").map_or_else(host_cache_root_dir, |root| root.join("cache"))
+}
+
+#[cfg(not(test))]
+pub(crate) fn state_parent_dir() -> PathBuf {
+    host_state_parent_dir()
+}
+
+#[cfg(test)]
+pub(crate) fn state_parent_dir() -> PathBuf {
+    test_scratch_root("XDG_STATE_HOME")
+        .map_or_else(host_state_parent_dir, |root| root.join("state"))
+}
+
+#[cfg(test)]
+fn test_scratch_root(isolated_var: &str) -> Option<PathBuf> {
+    let isolated = std::env::var_os(isolated_var)
+        .is_some_and(|value| std::path::Path::new(&value).starts_with(std::env::temp_dir()));
+    (!isolated).then(test_config_root)
+}
+
+fn host_cache_root_dir() -> PathBuf {
     if std::env::var_os("FLATPAK_ID").is_some() {
         flatpak_var_app_subdir(&["cache"])
             .or_else(cache_dir)
@@ -910,7 +938,7 @@ fn cache_root_dir() -> PathBuf {
     }
 }
 
-fn state_parent_dir() -> PathBuf {
+fn host_state_parent_dir() -> PathBuf {
     if std::env::var_os("FLATPAK_ID").is_some() {
         flatpak_var_app_subdir(&["data"])
             .or_else(state_dir)
@@ -998,8 +1026,8 @@ pub fn managed_grok_account_dir(account_id: &str) -> PathBuf {
 pub fn paths() -> AppPaths {
     let cache_root = cache_root_dir();
     let state_root = state_parent_dir();
-    let cache_dir = cache_root.join("yapcap");
-    let state_dir = state_root.join("yapcap");
+    let cache_dir = cache_root.join("tanken");
+    let state_dir = state_root.join("tanken");
     let codex_accounts_dir = state_dir.join("codex-accounts");
     let claude_accounts_dir = state_dir.join("claude-accounts");
     let cursor_accounts_dir = state_dir.join("cursor-accounts");
@@ -1322,7 +1350,7 @@ mod tests {
                     "id": "cursor-test",
                     "email": "user@example.com",
                     "label": "user@example.com",
-                    "account_root": "/tmp/yapcap/cursor-test",
+                    "account_root": "/tmp/tanken/cursor-test",
                     "credential_source": "imported_browser_profile",
                     "browser": "brave",
                     "display_name": null,
@@ -1377,26 +1405,26 @@ mod tests {
     #[test]
     fn flatpak_paths_use_dot_var_layout() {
         let mut env = crate::test_support::test_env();
-        env.set("FLATPAK_ID", "com.example.YapCapTest");
+        env.set("FLATPAK_ID", "com.example.TankenTest");
         let p = paths();
 
         use std::path::Path;
         assert!(
             p.cache_dir
-                .ends_with(Path::new("com.example.YapCapTest/cache/yapcap")),
+                .ends_with(Path::new("com.example.TankenTest/cache/tanken")),
             "unexpected cache_dir: {}",
             p.cache_dir.display()
         );
         assert!(
             p.claude_accounts_dir.ends_with(Path::new(
-                "com.example.YapCapTest/data/yapcap/claude-accounts"
+                "com.example.TankenTest/data/tanken/claude-accounts"
             )),
             "unexpected claude_accounts_dir: {}",
             p.claude_accounts_dir.display()
         );
         assert!(
             p.log_dir
-                .ends_with(Path::new("com.example.YapCapTest/data/yapcap/logs")),
+                .ends_with(Path::new("com.example.TankenTest/data/tanken/logs")),
             "unexpected log_dir: {}",
             p.log_dir.display()
         );
@@ -1414,7 +1442,7 @@ mod tests {
         let p = paths();
         assert!(
             p.grok_accounts_dir
-                .ends_with(std::path::Path::new("yapcap/grok-accounts")),
+                .ends_with(std::path::Path::new("tanken/grok-accounts")),
             "unexpected grok_accounts_dir: {}",
             p.grok_accounts_dir.display()
         );
@@ -1425,7 +1453,7 @@ mod tests {
         let p = paths();
         assert!(
             p.zai_accounts_dir
-                .ends_with(std::path::Path::new("yapcap/zai-accounts")),
+                .ends_with(std::path::Path::new("tanken/zai-accounts")),
             "unexpected zai_accounts_dir: {}",
             p.zai_accounts_dir.display()
         );

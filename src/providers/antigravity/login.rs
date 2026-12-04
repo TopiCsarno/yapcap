@@ -25,7 +25,7 @@ use tokio::net::{TcpListener, TcpStream};
 const SUCCESS_PAGE_BODY: &str = "<!doctype html><html><head><meta charset=\"utf-8\"><title>Antigravity sign-in</title></head>\
      <body style=\"font-family: sans-serif; padding: 32px;\">\
      <h1>Signed in to Antigravity</h1>\
-     <p>You can close this tab and return to YapCap.</p>\
+     <p>You can close this tab and return to Tanken.</p>\
      </body></html>";
 
 #[derive(Debug, Clone)]
@@ -417,7 +417,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("yapcap-antigravity-login-{name}-{nanos}"));
+        let path = std::env::temp_dir().join(format!("tanken-antigravity-login-{name}-{nanos}"));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -531,7 +531,7 @@ mod tests {
         }
 
         assert_eq!(second.account.id, "antigravity-existing");
-        let storage = ProviderAccountStorage::new(state_root.join("yapcap/antigravity-accounts"));
+        let storage = ProviderAccountStorage::new(state_root.join("tanken/antigravity-accounts"));
         let tokens = storage.load_tokens("antigravity-existing").unwrap();
         assert_eq!(tokens.access_token, "access-2");
         assert!(storage.load_tokens("antigravity-new").is_err());

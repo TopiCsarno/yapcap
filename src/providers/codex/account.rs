@@ -307,7 +307,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("yapcap-{name}-{nanos}"));
+        let path = std::env::temp_dir().join(format!("tanken-{name}-{nanos}"));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -598,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn discover_accounts_reads_yapcap_owned_storage() {
+    fn discover_accounts_reads_tanken_owned_storage() {
         let _guard = test_support::env_lock();
         let state_root = temp_dir("codex-storage-discover-state");
 

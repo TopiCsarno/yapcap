@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to YapCap are documented in this file.
+All notable changes to Tanken (formerly YapCap) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Renamed the app from YapCap to Tanken with a new logo, app ID
+  `io.github.Ashex.Tanken`, and `tanken` binary. On first start Tanken copies
+  YapCap's accounts and settings from `~/.local/state/yapcap` and the
+  `io.github.TopiCsarno.YapCap` COSMIC config, rewriting stored account paths to
+  the new state directory; the YapCap data is left untouched. Flatpak installs
+  start fresh because the sandbox directory changes with the app ID.
 - The Claude weekly window is now the primary panel value.
 - Refresh every account shown in the panel instead of only the selected one.
 - Usage bars turn warning- and danger-colored at 80% and 95% used when those

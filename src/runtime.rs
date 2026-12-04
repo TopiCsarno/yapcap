@@ -16,7 +16,7 @@ use std::time::Duration;
 pub(crate) const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 pub(crate) const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(debug_assertions)]
-const DEBUG_OFFLINE_ENV: &str = "YAPCAP_DEBUG_OFFLINE";
+const DEBUG_OFFLINE_ENV: &str = "TANKEN_DEBUG_OFFLINE";
 #[cfg(debug_assertions)]
 const DEBUG_OFFLINE_PROXY: &str = "http://127.0.0.1:9";
 

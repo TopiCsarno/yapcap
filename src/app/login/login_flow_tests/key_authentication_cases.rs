@@ -49,7 +49,7 @@ impl KeyAuthenticationCase for KimiCase {
     }
 
     fn storage_root(root: &Path) -> PathBuf {
-        root.join("yapcap/kimi-accounts")
+        root.join("tanken/kimi-accounts")
     }
 
     fn account_facts(config: &Config, account_id: &str) -> Option<AccountFacts> {
@@ -100,7 +100,7 @@ impl KeyAuthenticationCase for SyntheticCase {
     }
 
     fn storage_root(root: &Path) -> PathBuf {
-        root.join("yapcap/synthetic-accounts")
+        root.join("tanken/synthetic-accounts")
     }
 
     fn account_facts(config: &Config, account_id: &str) -> Option<AccountFacts> {
@@ -153,7 +153,7 @@ impl KeyAuthenticationCase for OpenRouterCase {
     }
 
     fn storage_root(root: &Path) -> PathBuf {
-        root.join("yapcap/openrouter-accounts")
+        root.join("tanken/openrouter-accounts")
     }
 
     fn account_facts(config: &Config, account_id: &str) -> Option<AccountFacts> {
@@ -206,7 +206,7 @@ impl KeyAuthenticationCase for MinimaxCase {
     }
 
     fn storage_root(root: &Path) -> PathBuf {
-        root.join("yapcap/minimax-accounts")
+        root.join("tanken/minimax-accounts")
     }
 
     fn account_facts(config: &Config, account_id: &str) -> Option<AccountFacts> {
@@ -259,7 +259,7 @@ impl KeyAuthenticationCase for OpenCodeGoCase {
     }
 
     fn storage_root(root: &Path) -> PathBuf {
-        root.join("yapcap/opencode-go-accounts")
+        root.join("tanken/opencode-go-accounts")
     }
 
     fn account_facts(config: &Config, account_id: &str) -> Option<AccountFacts> {
@@ -312,7 +312,7 @@ impl KeyAuthenticationCase for ZaiCase {
     }
 
     fn storage_root(root: &Path) -> PathBuf {
-        root.join("yapcap/zai-accounts")
+        root.join("tanken/zai-accounts")
     }
 
     fn account_facts(config: &Config, account_id: &str) -> Option<AccountFacts> {

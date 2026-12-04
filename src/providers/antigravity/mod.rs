@@ -35,10 +35,10 @@ pub const SCOPE: &str = "openid https://www.googleapis.com/auth/userinfo.email h
 pub const IDE_TYPE: &str = "ANTIGRAVITY";
 pub const USER_AGENT: &str = "antigravity/cli/1.5.18";
 
-const HOST_ENV: &str = "YAPCAP_ANTIGRAVITY_HOST";
-const USER_AGENT_ENV: &str = "YAPCAP_ANTIGRAVITY_USER_AGENT";
-const CLIENT_ID_ENV: &str = "YAPCAP_ANTIGRAVITY_CLIENT_ID";
-const CLIENT_SECRET_ENV: &str = "YAPCAP_ANTIGRAVITY_CLIENT_SECRET";
+const HOST_ENV: &str = "TANKEN_ANTIGRAVITY_HOST";
+const USER_AGENT_ENV: &str = "TANKEN_ANTIGRAVITY_USER_AGENT";
+const CLIENT_ID_ENV: &str = "TANKEN_ANTIGRAVITY_CLIENT_ID";
+const CLIENT_SECRET_ENV: &str = "TANKEN_ANTIGRAVITY_CLIENT_SECRET";
 
 fn env_override(key: &str, default: &'static str) -> Cow<'static, str> {
     match std::env::var(key) {

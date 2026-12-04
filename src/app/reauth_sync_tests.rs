@@ -14,7 +14,7 @@ const ACCOUNT_ID: &str = "copilot-1";
 
 fn owner(name: &str) -> RefreshOwner {
     let lock_path = std::env::temp_dir().join(format!(
-        "yapcap-reauth-sync-owner-{name}-{}.lock",
+        "tanken-reauth-sync-owner-{name}-{}.lock",
         std::process::id()
     ));
     match crate::refresh_owner::try_acquire(lock_path).unwrap() {

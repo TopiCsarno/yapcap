@@ -61,7 +61,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("yapcap-{name}-{nanos}"));
+        let path = std::env::temp_dir().join(format!("tanken-{name}-{nanos}"));
         fs::create_dir_all(&path).unwrap();
         path
     }

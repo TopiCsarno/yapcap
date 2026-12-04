@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn returns_none_when_file_absent() {
-        let path = PathBuf::from("/nonexistent/yapcap-test/google_accounts.json");
+        let path = PathBuf::from("/nonexistent/tanken-test/google_accounts.json");
         let accounts = vec![managed("gemini-a", "alice@example.com")];
         assert_eq!(system_active_account_id(&accounts, &path), None);
     }

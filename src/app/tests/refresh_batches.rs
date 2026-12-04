@@ -504,7 +504,7 @@ fn demo_mode_does_not_start_batches_that_can_never_complete() {
     let owner = refresh_owner("owner-demo-no-batch");
     let mut app = test_app(Some(owner));
     ready_two_copilot_accounts(&mut app);
-    env.set("YAPCAP_DEMO", "1");
+    env.set("TANKEN_DEMO", "1");
 
     let direct = app.schedule_provider_refresh(ProviderId::Copilot, true, None);
     let via_request = app.handle_message(Message::UpdateSharedControl(

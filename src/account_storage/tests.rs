@@ -9,7 +9,7 @@ fn test_dir(name: &str) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("yapcap-account-storage-{name}-{nanos}"))
+    std::env::temp_dir().join(format!("tanken-account-storage-{name}-{nanos}"))
 }
 
 fn tokens() -> ProviderAccountTokens {
@@ -349,13 +349,13 @@ fn rejects_invalid_account_ids_without_touching_outside_paths() {
     let outside = root
         .parent()
         .unwrap()
-        .join("yapcap-account-storage-outside");
+        .join("tanken-account-storage-outside");
     fs::write(&outside, "unchanged").unwrap();
     let storage = ProviderAccountStorage::new(&root);
 
     for account_id in [
         "",
-        "../yapcap-account-storage-outside",
+        "../tanken-account-storage-outside",
         "/tmp/account",
         "a/b",
         "a\\b",

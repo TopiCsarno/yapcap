@@ -2,10 +2,10 @@
 
 use serde::Deserialize;
 
-const DEFAULT_URL: &str = "https://api.github.com/repos/TopiCsarno/yapcap/releases/latest";
+const DEFAULT_URL: &str = "https://api.github.com/repos/Ashex/yapcap/releases/latest";
 #[cfg(debug_assertions)]
-const DEBUG_UPDATE_AVAILABLE_ENV: &str = "YAPCAP_DEBUG_UPDATE_AVAILABLE";
-const USER_AGENT: &str = concat!("yapcap/", env!("CARGO_PKG_VERSION"));
+const DEBUG_UPDATE_AVAILABLE_ENV: &str = "TANKEN_DEBUG_UPDATE_AVAILABLE";
+const USER_AGENT: &str = concat!("tanken/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpdateStatus {
@@ -53,7 +53,7 @@ fn debug_update_available_status(value: &str) -> UpdateStatus {
 
     UpdateStatus::UpdateAvailable {
         version: version.to_string(),
-        url: format!("https://github.com/TopiCsarno/yapcap/releases/tag/v{version}"),
+        url: format!("https://github.com/Ashex/yapcap/releases/tag/v{version}"),
     }
 }
 
@@ -165,7 +165,7 @@ mod tests {
             debug_update_available_status("1"),
             UpdateStatus::UpdateAvailable {
                 version: "9.9.9".to_string(),
-                url: "https://github.com/TopiCsarno/yapcap/releases/tag/v9.9.9".to_string(),
+                url: "https://github.com/Ashex/yapcap/releases/tag/v9.9.9".to_string(),
             }
         );
     }
@@ -176,7 +176,7 @@ mod tests {
             debug_update_available_status("v0.1.0"),
             UpdateStatus::UpdateAvailable {
                 version: "0.1.0".to_string(),
-                url: "https://github.com/TopiCsarno/yapcap/releases/tag/v0.1.0".to_string(),
+                url: "https://github.com/Ashex/yapcap/releases/tag/v0.1.0".to_string(),
             }
         );
     }

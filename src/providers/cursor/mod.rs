@@ -57,7 +57,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("yapcap-cursor-mod-{name}-{nanos}"))
+        std::env::temp_dir().join(format!("tanken-cursor-mod-{name}-{nanos}"))
     }
 
     fn make_jwt(sub: &str, exp: i64) -> String {

@@ -3,7 +3,7 @@
 use super::*;
 use crate::config::ManagedCommandCodeAccountConfig;
 
-const ID: &str = "yapcap-demo:command-code";
+const ID: &str = "tanken-demo:command-code";
 
 pub(super) fn configure(config: &mut Config) {
     let now = Utc::now();

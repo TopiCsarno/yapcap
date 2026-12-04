@@ -670,7 +670,7 @@ fn handle_round_trips_through_provider_account_handle() {
     let managed = crate::config::ManagedAntigravityAccountConfig {
         id: "antigravity-test".to_string(),
         label: "user@example.com".to_string(),
-        account_root: PathBuf::from("/tmp/yapcap/antigravity-test"),
+        account_root: PathBuf::from("/tmp/tanken/antigravity-test"),
         email: "user@example.com".to_string(),
         sub: "1".to_string(),
         last_tier_id: None,

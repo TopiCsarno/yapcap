@@ -14,7 +14,7 @@ fn zai_login_uses_the_zai_opencode_credential_for_prefill() {
         r#"{"zai-coding-plan":{"type":"api","key":"fake-zai-key"}}"#,
     )
     .unwrap();
-    env.set("YAPCAP_OPENCODE_AUTH_PATH", &auth_path);
+    env.set("TANKEN_OPENCODE_AUTH_PATH", &auth_path);
     let mut app = test_app();
 
     let _ = start_login::<ZaiLoginFlow>(&mut app);

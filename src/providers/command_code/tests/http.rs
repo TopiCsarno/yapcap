@@ -105,17 +105,17 @@ async fn invalid_json_is_reported_without_returning_raw_body() {
 }
 
 #[tokio::test]
-#[ignore = "Run separately with YAPCAP_DEBUG_OFFLINE=1 to avoid caching the offline client in other tests"]
+#[ignore = "Run separately with TANKEN_DEBUG_OFFLINE=1 to avoid caching the offline client in other tests"]
 async fn debug_offline_blocks_provider_authentication() {
-    assert_eq!(std::env::var("YAPCAP_DEBUG_OFFLINE").as_deref(), Ok("1"));
+    assert_eq!(std::env::var("TANKEN_DEBUG_OFFLINE").as_deref(), Ok("1"));
     let error = fetch_key("fixture-offline-key").await.unwrap_err();
     assert!(matches!(error, CommandCodeError::Request(error) if error.is_connect()));
 }
 
 #[tokio::test]
-#[ignore = "Requires YAPCAP_COMMAND_CODE_SMOKE_KEY; makes read-only requests to Command Code"]
+#[ignore = "Requires TANKEN_COMMAND_CODE_SMOKE_KEY; makes read-only requests to Command Code"]
 async fn live_read_only_usage_smoke_test() {
-    let key = std::env::var("YAPCAP_COMMAND_CODE_SMOKE_KEY")
+    let key = std::env::var("TANKEN_COMMAND_CODE_SMOKE_KEY")
         .expect("provide a temporary test credential");
     let snapshot = fetch_key(&key)
         .await

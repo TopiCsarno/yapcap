@@ -1,5 +1,5 @@
 ## Header
-app-title = YapCap
+app-title = Tanken
 refresh-now = Refresh now
 about-tooltip = Open About
 manage-providers-tooltip = Manage providers
@@ -200,7 +200,7 @@ about-license-name = MPL-2.0-only
 ## Update status
 update-checking = Checking for updates...
 update-available-title = New version available
-update-available-detail = YapCap { $version } is ready to download.
+update-available-detail = Tanken { $version } is ready to download.
 update-dot-tooltip = Update available
 update-failed = Update check failed: { $reason }
 update-open-release = View release { $version } ↗
@@ -228,7 +228,7 @@ extra-usage-disabled = Disabled
 credits-label = Credits
 credits-available = { $balance } available
 codex-reset-alert-title = New Codex reset available
-codex-reset-alert-body = { $count } new banked reset(s) for { $account }. Open YapCap and choose “Use a reset…” on that account.
+codex-reset-alert-body = { $count } new banked reset(s) for { $account }. Open Tanken and choose “Use a reset…” on that account.
 codex-reset-alert-expiry = Earliest expiration: { $date }.
 codex-reset-popup-title = Banked Codex resets available: { $count }
 codex-reset-popup-action = Choose “Use a reset…” to apply one.

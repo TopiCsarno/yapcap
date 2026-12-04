@@ -13,6 +13,7 @@ mod detection;
 mod error;
 mod i18n;
 mod key_authentication;
+mod legacy_migration;
 mod logging;
 mod model;
 mod provider_enablement;
@@ -26,15 +27,24 @@ mod updates;
 mod usage_display;
 
 fn main() -> cosmic::iced::Result {
+    let migration = legacy_migration::migrate_legacy_data();
     let requested_languages = i18n_embed::DesktopLanguageRequester::requested_languages();
     i18n::init(&requested_languages);
 
     let default_level = if cfg!(debug_assertions) {
-        "warn,cosmic::theme=off,yapcap=debug"
+        "warn,cosmic::theme=off,tanken=debug"
     } else {
-        "warn,cosmic::theme=off,yapcap=info"
+        "warn,cosmic::theme=off,tanken=info"
     };
     let _log_guard = logging::init(default_level).ok();
+    match migration {
+        Ok(report) => tracing::info!(
+            state_copied = report.state_copied,
+            config_copied = report.config_copied,
+            "legacy YapCap data migration checked"
+        ),
+        Err(error) => tracing::error!(%error, "legacy YapCap data migration failed"),
+    }
 
     if running_in_cosmic_panel() {
         cosmic::applet::run::<app::AppModel>(app::LaunchMode::Panel)

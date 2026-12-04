@@ -9,6 +9,8 @@ use dirs::{cache_dir, state_dir};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::path::PathBuf;
 
+#[cfg(test)]
+mod command_code_tests;
 mod watch_update;
 
 pub const APP_ID: &str = "io.github.TopiCsarno.YapCap";
@@ -48,6 +50,8 @@ pub struct Config {
     pub grok_enablement: ProviderEnablement,
     #[serde(default)]
     pub synthetic_enablement: ProviderEnablement,
+    #[serde(default)]
+    pub command_code_enablement: ProviderEnablement,
     pub selected_codex_account_ids: Vec<String>,
     pub codex_managed_accounts: Vec<ManagedCodexAccountConfig>,
     pub selected_claude_account_ids: Vec<String>,
@@ -90,6 +94,10 @@ pub struct Config {
     pub selected_synthetic_account_ids: Vec<String>,
     #[serde(default)]
     pub synthetic_managed_accounts: Vec<ManagedSyntheticAccountConfig>,
+    #[serde(default)]
+    pub selected_command_code_account_ids: Vec<String>,
+    #[serde(default)]
+    pub command_code_managed_accounts: Vec<ManagedCommandCodeAccountConfig>,
     pub log_level: String,
 }
 
@@ -114,6 +122,7 @@ impl Default for Config {
             opencode_go_enablement: ProviderEnablement::Auto,
             grok_enablement: ProviderEnablement::Auto,
             synthetic_enablement: ProviderEnablement::Auto,
+            command_code_enablement: ProviderEnablement::Auto,
             selected_codex_account_ids: Vec::new(),
             codex_managed_accounts: Vec::new(),
             selected_claude_account_ids: Vec::new(),
@@ -138,6 +147,8 @@ impl Default for Config {
             grok_managed_accounts: Vec::new(),
             selected_synthetic_account_ids: Vec::new(),
             synthetic_managed_accounts: Vec::new(),
+            selected_command_code_account_ids: Vec::new(),
+            command_code_managed_accounts: Vec::new(),
             log_level: "info".to_string(),
         }
     }
@@ -171,6 +182,7 @@ impl Config {
             ProviderId::OpenCodeGo => self.opencode_go_enablement,
             ProviderId::Grok => self.grok_enablement,
             ProviderId::Synthetic => self.synthetic_enablement,
+            ProviderId::CommandCode => self.command_code_enablement,
         }
     }
 
@@ -189,6 +201,7 @@ impl Config {
             ProviderId::OpenCodeGo => &self.selected_opencode_go_account_ids,
             ProviderId::Grok => &self.selected_grok_account_ids,
             ProviderId::Synthetic => &self.selected_synthetic_account_ids,
+            ProviderId::CommandCode => &self.selected_command_code_account_ids,
         }
     }
 
@@ -206,6 +219,7 @@ impl Config {
             ProviderId::OpenCodeGo => &mut self.selected_opencode_go_account_ids,
             ProviderId::Grok => &mut self.selected_grok_account_ids,
             ProviderId::Synthetic => &mut self.selected_synthetic_account_ids,
+            ProviderId::CommandCode => &mut self.selected_command_code_account_ids,
         }
     }
 
@@ -262,6 +276,7 @@ fn provider_enabled_key(provider: ProviderId) -> &'static str {
         ProviderId::Antigravity => "antigravity_enabled",
         ProviderId::OpenCodeGo => "opencode_go_enabled",
         ProviderId::Grok => "grok_enabled",
+        ProviderId::CommandCode => "command_code_enabled",
     }
 }
 
@@ -279,6 +294,7 @@ fn provider_enablement_key(provider: ProviderId) -> &'static str {
         ProviderId::Antigravity => "antigravity_enablement",
         ProviderId::OpenCodeGo => "opencode_go_enablement",
         ProviderId::Grok => "grok_enablement",
+        ProviderId::CommandCode => "command_code_enablement",
     }
 }
 
@@ -296,6 +312,7 @@ fn provider_enablement_mut(config: &mut Config, provider: ProviderId) -> &mut Pr
         ProviderId::Antigravity => &mut config.antigravity_enablement,
         ProviderId::OpenCodeGo => &mut config.opencode_go_enablement,
         ProviderId::Grok => &mut config.grok_enablement,
+        ProviderId::CommandCode => &mut config.command_code_enablement,
     }
 }
 
@@ -477,6 +494,17 @@ pub struct ManagedOpenCodeGoAccountConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ManagedCommandCodeAccountConfig {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub provider_account_id: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub last_authenticated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ManagedGrokAccountConfig {
     pub id: String,
     pub label: String,
@@ -520,6 +548,7 @@ pub struct AppPaths {
     pub kimi_accounts_dir: PathBuf,
     pub antigravity_accounts_dir: PathBuf,
     pub opencode_go_accounts_dir: PathBuf,
+    pub command_code_accounts_dir: PathBuf,
     #[allow(dead_code)]
     pub grok_accounts_dir: PathBuf,
     pub synthetic_accounts_dir: PathBuf,
@@ -608,6 +637,9 @@ pub fn write_changed_config_entries(
         grok_managed_accounts,
         selected_synthetic_account_ids,
         synthetic_managed_accounts,
+        command_code_enablement,
+        selected_command_code_account_ids,
+        command_code_managed_accounts,
         log_level,
     } = new;
 
@@ -661,6 +693,9 @@ pub fn write_changed_config_entries(
     set_changed!(grok_managed_accounts);
     set_changed!(selected_synthetic_account_ids);
     set_changed!(synthetic_managed_accounts);
+    set_changed!(command_code_enablement);
+    set_changed!(selected_command_code_account_ids);
+    set_changed!(command_code_managed_accounts);
     set_changed!(log_level);
 
     tx.commit()
@@ -799,6 +834,7 @@ pub fn paths() -> AppPaths {
     let opencode_go_accounts_dir = state_dir.join("opencode-go-accounts");
     let grok_accounts_dir = state_dir.join("grok-accounts");
     let synthetic_accounts_dir = state_dir.join("synthetic-accounts");
+    let command_code_accounts_dir = state_dir.join("command-code-accounts");
     let log_dir = state_dir.join("logs");
     AppPaths {
         cache_dir,
@@ -815,6 +851,7 @@ pub fn paths() -> AppPaths {
         opencode_go_accounts_dir,
         grok_accounts_dir,
         synthetic_accounts_dir,
+        command_code_accounts_dir,
         log_dir,
     }
 }

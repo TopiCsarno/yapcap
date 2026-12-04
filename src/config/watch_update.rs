@@ -47,6 +47,9 @@ impl Config {
             "synthetic_enablement" => {
                 self.synthetic_enablement = update.synthetic_enablement;
             }
+            "command_code_enablement" => {
+                self.command_code_enablement = update.command_code_enablement;
+            }
             "log_level" => self.log_level.clone_from(&update.log_level),
             _ => return false,
         }
@@ -128,6 +131,13 @@ impl Config {
             }
             "synthetic_managed_accounts" => {
                 self.synthetic_managed_accounts = update.synthetic_managed_accounts.clone();
+            }
+            "selected_command_code_account_ids" => {
+                self.selected_command_code_account_ids =
+                    update.selected_command_code_account_ids.clone();
+            }
+            "command_code_managed_accounts" => {
+                self.command_code_managed_accounts = update.command_code_managed_accounts.clone();
             }
             _ => {}
         }

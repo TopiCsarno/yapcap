@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added Command Code usage tracking with browser sign-in, API-key and explicit
+  CLI-credential import accounts, five-hour and weekly quota windows, and an
+  extra-credits balance.
 - Added Synthetic subscription usage tracking with API-key managed accounts,
   regenerating 5-hour request and weekly credit windows, and optional OpenCode
   key prefill.

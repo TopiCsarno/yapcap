@@ -21,10 +21,11 @@ pub enum ProviderId {
     OpenCodeGo,
     Grok,
     Synthetic,
+    CommandCode,
 }
 
 impl ProviderId {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Codex,
         Self::Claude,
         Self::Cursor,
@@ -37,6 +38,7 @@ impl ProviderId {
         Self::OpenCodeGo,
         Self::Grok,
         Self::Synthetic,
+        Self::CommandCode,
     ];
 
     #[must_use]
@@ -54,6 +56,7 @@ impl ProviderId {
             Self::OpenCodeGo => "OpenCode Go",
             Self::Grok => "Grok",
             Self::Synthetic => "Synthetic",
+            Self::CommandCode => "Command Code",
         }
     }
 }

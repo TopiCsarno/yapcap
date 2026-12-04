@@ -647,7 +647,7 @@ fn extra_usage_cost_bar(
 fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, Message> {
     if matches!(
         provider,
-        ProviderId::Codex | ProviderId::Grok | ProviderId::Kimi
+        ProviderId::Codex | ProviderId::Grok | ProviderId::Kimi | ProviderId::CommandCode
     ) {
         return credit_section(cost);
     }

@@ -604,7 +604,7 @@ mod tests {
         );
         assert!(state.provider(ProviderId::Grok).is_some());
         let last_provider = state.providers.last().map(|p| p.provider);
-        assert_eq!(last_provider, Some(ProviderId::Synthetic));
+        assert_eq!(last_provider, ProviderId::ALL.last().copied());
     }
 
     #[test]

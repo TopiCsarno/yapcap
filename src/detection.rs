@@ -43,6 +43,7 @@ fn markers(provider: ProviderId) -> &'static [Marker] {
     const GROK: [Marker; 2] = [dir(".grok"), file(".grok/auth.json")];
     const ZAI: [Marker; 0] = [];
     const SYNTHETIC: [Marker; 0] = [];
+    const COMMAND_CODE: [Marker; 1] = [file(".commandcode/auth.json")];
     match provider {
         ProviderId::Codex => &CODEX,
         ProviderId::Claude => &CLAUDE,
@@ -56,6 +57,7 @@ fn markers(provider: ProviderId) -> &'static [Marker] {
         ProviderId::Grok => &GROK,
         ProviderId::Zai => &ZAI,
         ProviderId::Synthetic => &SYNTHETIC,
+        ProviderId::CommandCode => &COMMAND_CODE,
     }
 }
 

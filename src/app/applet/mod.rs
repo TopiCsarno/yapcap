@@ -10,6 +10,7 @@ pub(super) use value::applet_value_cell_width_for_text;
 pub(super) use value::applet_value_text;
 use value::{applet_value_cell, applet_worst_case_value_text};
 
+use super::meter::{MeterSurface, UsageLevel, meter_class};
 use super::provider_assets::app_icon_handle;
 use super::{
     APPLET_BAR_WIDTH_HEIGHT_MULTIPLIER, APPLET_ICON_GAP, Alignment, AppModel, AppState, Config,
@@ -37,7 +38,7 @@ impl PanelDisplayOptions {
 }
 
 const APPLET_PRIMARY_BAR_GIRTH: f32 = 6.0;
-const APPLET_SECONDARY_BAR_GIRTH: f32 = 3.0;
+const APPLET_SECONDARY_BAR_GIRTH: f32 = 4.0;
 const APPLET_BAR_SPACING: f32 = 3.0;
 const APPLET_BAR_STACK_HEIGHT: f32 =
     APPLET_PRIMARY_BAR_GIRTH + APPLET_BAR_SPACING + APPLET_SECONDARY_BAR_GIRTH;
@@ -46,27 +47,36 @@ const APPLET_BAR_STACK_HEIGHT: f32 =
 pub(super) struct AppletBarLayout {
     pub primary: f32,
     pub secondary: Option<f32>,
+    pub primary_level: UsageLevel,
+    pub secondary_level: UsageLevel,
 }
 
 impl AppletBarLayout {
     fn empty_two_bar() -> Self {
-        Self {
-            primary: 0.0,
-            secondary: Some(0.0),
-        }
+        Self::two_bar(0.0, 0.0)
     }
 
     pub(super) fn single_bar(primary: f32) -> Self {
         Self {
             primary,
             secondary: None,
+            primary_level: UsageLevel::Normal,
+            secondary_level: UsageLevel::Normal,
         }
     }
 
     pub(super) fn two_bar(primary: f32, secondary: f32) -> Self {
         Self {
-            primary,
             secondary: Some(secondary),
+            ..Self::single_bar(primary)
+        }
+    }
+
+    fn with_levels(self, primary_level: UsageLevel, secondary_level: UsageLevel) -> Self {
+        Self {
+            primary_level,
+            secondary_level,
+            ..self
         }
     }
 }
@@ -251,13 +261,15 @@ pub(super) fn applet_percent_cell_alignment() -> Alignment {
 fn applet_bar_column(layout: AppletBarLayout, bar_width: f32) -> Element<'static, Message> {
     let primary = progress_bar(0.0..=100.0, layout.primary)
         .girth(Length::Fixed(APPLET_PRIMARY_BAR_GIRTH))
-        .length(Length::Fixed(bar_width));
+        .length(Length::Fixed(bar_width))
+        .class(meter_class(layout.primary_level, MeterSurface::panel));
     let content: Element<'static, Message> = match layout.secondary {
         Some(secondary) => cosmic::iced::widget::column![
             primary,
             progress_bar(0.0..=100.0, secondary)
                 .girth(Length::Fixed(APPLET_SECONDARY_BAR_GIRTH))
-                .length(Length::Fixed(bar_width)),
+                .length(Length::Fixed(bar_width))
+                .class(meter_class(layout.secondary_level, MeterSurface::panel)),
         ]
         .spacing(APPLET_BAR_SPACING)
         .width(Length::Fixed(bar_width))
@@ -282,12 +294,18 @@ pub(super) fn applet_bar_layout(
     };
     let primary =
         usage_display::displayed_amount_percent(windows.primary, now, usage_amount_format);
+    let primary_level =
+        UsageLevel::from_used(usage_display::displayed_percent(windows.primary, now));
     match windows.secondary {
         Some(secondary) => AppletBarLayout::two_bar(
             primary,
             usage_display::displayed_amount_percent(secondary, now, usage_amount_format),
+        )
+        .with_levels(
+            primary_level,
+            UsageLevel::from_used(usage_display::displayed_percent(secondary, now)),
         ),
-        None => AppletBarLayout::single_bar(primary),
+        None => AppletBarLayout::single_bar(primary).with_levels(primary_level, UsageLevel::Normal),
     }
 }
 

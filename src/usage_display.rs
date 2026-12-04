@@ -16,6 +16,7 @@ pub struct UsagePace {
 #[derive(Debug, Clone, PartialEq)]
 pub struct UsageMeter {
     pub fill_percent: f32,
+    pub used_percent: f32,
     pub marker_percent: Option<f32>,
     pub tooltip: String,
 }
@@ -73,6 +74,7 @@ pub fn usage_meter(
     let pace = pace(window, now);
     UsageMeter {
         fill_percent: displayed_amount_percent(window, now, format),
+        used_percent: displayed_percent(window, now),
         marker_percent: pace.map(|pace| match format {
             UsageAmountFormat::Used => pace.expected_percent,
             UsageAmountFormat::Left => 100.0 - pace.expected_percent,
@@ -90,6 +92,7 @@ pub fn refill_meter(
 ) -> UsageMeter {
     UsageMeter {
         fill_percent: displayed_amount_percent(window, now, format),
+        used_percent: displayed_percent(window, now),
         marker_percent: None,
         tooltip: full_regeneration_label(window, now, tick)
             .unwrap_or_else(|| usage_amount_label(window, now, format)),

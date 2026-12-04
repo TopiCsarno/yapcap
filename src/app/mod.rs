@@ -5,6 +5,7 @@ mod codex_resets;
 mod config_write;
 mod host_auth_watch;
 mod login;
+mod meter;
 
 use self::login::LoginFlow;
 mod popup_view;

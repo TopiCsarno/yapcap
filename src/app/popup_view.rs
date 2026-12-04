@@ -16,6 +16,7 @@ use self::detail::{empty_state_view, selected_provider_view};
 use self::settings::{
     about_view, general_settings_view, manage_providers_view, provider_settings_view,
 };
+use super::meter::MeterSurface;
 use super::provider_assets::provider_icon_handle;
 use crate::app::{Message, PopupRoute};
 use crate::config::{
@@ -443,6 +444,13 @@ pub(super) fn component_surface_color(theme: &cosmic::Theme) -> Color {
         color.a = COMPONENT_SURFACE_ALPHA;
     }
     color
+}
+
+pub(super) fn card_meter_surface(theme: &cosmic::Theme) -> MeterSurface {
+    MeterSurface {
+        surface: component_surface_color(theme),
+        foreground: component_on_color(theme),
+    }
 }
 
 pub(super) fn component_divider_color(theme: &cosmic::Theme) -> Color {

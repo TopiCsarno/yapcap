@@ -1,10 +1,13 @@
 use super::super::{
     Alignment, Background, ButtonInteraction, Element, Length, Message, PanelIconStyle,
     PanelValueDisplay, ProviderIconStyle, ProviderId, ResetTimeFormat, UsageAmountFormat,
-    UsageWindow, apply_alpha, component_container_style, component_divider_color,
-    component_hover_color, component_on_color, component_selected_color, component_surface_color,
-    container, fl, progress_bar, provider_icon_handle, row, settings_block, usage_display, widget,
+    UsageWindow, apply_alpha, card_meter_surface, component_container_style,
+    component_divider_color, component_hover_color, component_on_color, component_selected_color,
+    component_surface_color, container, fl, progress_bar, provider_icon_handle, row,
+    settings_block, usage_display, widget,
 };
+use crate::app::applet::{APPLET_PRIMARY_BAR_GIRTH, APPLET_SECONDARY_BAR_GIRTH};
+use crate::app::meter::{UsageLevel, meter_class};
 
 pub(super) fn general_settings_view<'a>(config: &'a crate::config::Config) -> Element<'a, Message> {
     let refresh_section = refresh_section(config.refresh_interval_seconds);
@@ -139,10 +142,12 @@ fn panel_icon_preview(
     let bars = cosmic::iced::widget::column![
         progress_bar(0.0..=100.0, 86.5)
             .length(Length::Fixed(38.0))
-            .girth(Length::Fixed(5.0)),
+            .girth(Length::Fixed(APPLET_PRIMARY_BAR_GIRTH))
+            .class(meter_class(UsageLevel::from_used(86.5), card_meter_surface)),
         progress_bar(0.0..=100.0, 42.0)
             .length(Length::Fixed(38.0))
-            .girth(Length::Fixed(3.0)),
+            .girth(Length::Fixed(APPLET_SECONDARY_BAR_GIRTH))
+            .class(meter_class(UsageLevel::from_used(42.0), card_meter_surface)),
     ]
     .spacing(3)
     .width(Length::Fixed(38.0));

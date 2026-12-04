@@ -3,13 +3,13 @@ use super::group_card::usage_group_card;
 use super::{
     Message, PROVIDER_CARD_SPACING, PopupRoute, account_action_button, account_label_text,
     apply_alpha, badge_destructive, badge_neutral, badge_success, badge_warning,
-    badge_with_tooltip, card, clamp_account_page, component_card_background,
+    badge_with_tooltip, card, card_meter_surface, clamp_account_page, component_card_background,
     component_container_style, component_divider_color, component_hover_color, component_on_color,
-    component_surface_color, detected_without_accounts, info_block, pager_account_label,
-    plan_badge, provider_icon_handle, provider_summary,
+    detected_without_accounts, info_block, pager_account_label, plan_badge, provider_icon_handle,
+    provider_summary,
 };
 use crate::app::PagerDirection;
-use crate::app::meter::{MeterSurface, UsageLevel, meter_class, theme_meter_colors};
+use crate::app::meter::{UsageLevel, meter_class, theme_meter_colors};
 use crate::config::{Config, ProviderIconStyle, UsageAmountFormat};
 use crate::currency_format;
 use crate::fl;
@@ -753,13 +753,6 @@ fn secondary_cost_text(text: String, tooltip: Option<String>) -> Element<'static
     }
 }
 
-fn card_meter_surface(theme: &cosmic::Theme) -> MeterSurface {
-    MeterSurface {
-        surface: component_surface_color(theme),
-        foreground: component_on_color(theme),
-    }
-}
-
 fn usage_progress_bar(meter: usage_display::UsageMeter) -> Element<'static, Message> {
     let level = UsageLevel::from_used(meter.used_percent);
     let progress: Element<'static, Message> = progress_bar(0.0..=100.0, meter.fill_percent)
@@ -771,7 +764,11 @@ fn usage_progress_bar(meter: usage_display::UsageMeter) -> Element<'static, Mess
     let bar = if let Some(marker_percent) = meter.marker_percent {
         cosmic::iced::widget::Stack::new()
             .push(progress)
-            .push(pace_marker(marker_percent, level))
+            .push(pace_marker(
+                marker_percent,
+                marker_percent <= meter.fill_percent,
+                level,
+            ))
             .width(Length::Fill)
             .height(Length::Fixed(8.0))
             .into()
@@ -787,7 +784,11 @@ fn usage_progress_bar(meter: usage_display::UsageMeter) -> Element<'static, Mess
     .into()
 }
 
-fn pace_marker(expected_percent: f32, level: UsageLevel) -> Element<'static, Message> {
+fn pace_marker(
+    expected_percent: f32,
+    inside_fill: bool,
+    level: UsageLevel,
+) -> Element<'static, Message> {
     let left = pace_marker_portion(expected_percent);
     let right = 1000 - left;
     row![
@@ -797,7 +798,8 @@ fn pace_marker(expected_percent: f32, level: UsageLevel) -> Element<'static, Mes
             .height(Length::Fixed(8.0))
             .style(move |theme: &cosmic::Theme| {
                 let cosmic = theme.cosmic();
-                let marker = theme_meter_colors(theme, level, card_meter_surface(theme)).marker;
+                let marker =
+                    theme_meter_colors(theme, level, card_meter_surface(theme)).marker(inside_fill);
                 widget::container::Style {
                     text_color: None,
                     background: Some(Background::Color(marker)),

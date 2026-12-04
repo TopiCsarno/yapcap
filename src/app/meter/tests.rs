@@ -41,17 +41,20 @@ fn accent_that_blends_into_the_panel_falls_back_to_foreground() {
     let colors = meter_colors(PINK_ACCENT, PINK_PANEL, false);
 
     assert_eq!(colors.fill, PINK_PANEL.foreground);
-    assert_eq!(colors.marker, PINK_PANEL.surface);
+    assert_eq!(colors.marker(true), PINK_PANEL.surface);
+    assert_eq!(colors.marker(false), PINK_PANEL.foreground);
     assert!(visible_contrast(colors.fill, PINK_PANEL.surface) >= 3.0);
     assert!(visible_contrast(colors.outline, PINK_PANEL.surface) >= 3.0);
 }
 
 #[test]
-fn legible_accent_is_kept_with_a_foreground_marker() {
+fn marker_contrasts_with_the_fill_inside_and_the_surface_beyond_it() {
     let colors = meter_colors(DARK_ACCENT, DARK_PANEL, false);
 
     assert_eq!(colors.fill, DARK_ACCENT);
-    assert_eq!(colors.marker, DARK_PANEL.foreground);
+    assert_eq!(colors.marker(true), DARK_PANEL.surface);
+    assert_eq!(colors.marker(false), DARK_PANEL.foreground);
+    assert!(visible_contrast(colors.marker(false), DARK_PANEL.surface) >= 3.0);
 }
 
 #[test]

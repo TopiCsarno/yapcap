@@ -37,8 +37,8 @@ impl PanelDisplayOptions {
     }
 }
 
-const APPLET_PRIMARY_BAR_GIRTH: f32 = 6.0;
-const APPLET_SECONDARY_BAR_GIRTH: f32 = 4.0;
+pub(in crate::app) const APPLET_PRIMARY_BAR_GIRTH: f32 = 6.0;
+pub(in crate::app) const APPLET_SECONDARY_BAR_GIRTH: f32 = 4.0;
 const APPLET_BAR_SPACING: f32 = 3.0;
 const APPLET_BAR_STACK_HEIGHT: f32 =
     APPLET_PRIMARY_BAR_GIRTH + APPLET_BAR_SPACING + APPLET_SECONDARY_BAR_GIRTH;

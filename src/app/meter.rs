@@ -49,7 +49,24 @@ impl MeterSurface {
 pub(super) struct MeterColors {
     pub fill: Color,
     pub outline: Color,
-    pub marker: Color,
+    surface: Color,
+    foreground: Color,
+}
+
+impl MeterColors {
+    pub(super) fn marker(&self, inside_fill: bool) -> Color {
+        if !inside_fill {
+            return self.foreground;
+        }
+        let surface_contrast = contrast_ratio(self.surface, opaque_over(self.fill, self.surface));
+        let foreground_contrast =
+            contrast_ratio(self.foreground, opaque_over(self.fill, self.surface));
+        if surface_contrast >= foreground_contrast {
+            self.surface
+        } else {
+            self.foreground
+        }
+    }
 }
 
 pub(super) fn meter_class(
@@ -114,11 +131,8 @@ pub(super) fn meter_colors(
     MeterColors {
         fill,
         outline: meter_outline(foreground, surface),
-        marker: if fill == foreground {
-            surface
-        } else {
-            foreground
-        },
+        surface,
+        foreground,
     }
 }
 

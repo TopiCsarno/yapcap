@@ -10,9 +10,9 @@
 [![Release](https://img.shields.io/github/v/tag/Ashex/tanken?label=release&sort=semver)](https://github.com/Ashex/tanken/releases/latest)
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-[Report a bug](https://github.com/Ashex/tanken/issues)
+[Report a bug](https://github.com/Ashex/tanken/issues) · [Contributing](CONTRIBUTING.md)
 
-Tanken is a fork of [YapCap](https://github.com/TopiCsarno/yapcap) by Topi Csarno.
+Tanken is a fork of [YapCap](https://github.com/TopiCsarno/yapcap) by Tamás Csarnó (TopiCsarno).
 
 </div>
 
@@ -333,6 +333,12 @@ Tanken calls Antigravity's Code Assist API at `daily-cloudcode-pa.googleapis.com
 - **Kimi uses API keys.** Add a Kimi for Coding account with its API key; an
   optional one-time prefill can come from OpenCode's local `auth.json`, but the
   file is never read during usage refresh.
+
+## Contributing
+
+Contributions are welcome, including AI-assisted ones. Open an issue describing
+the problem and your proposed solution first; pull requests are accepted only
+for accepted issues. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

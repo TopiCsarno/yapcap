@@ -145,10 +145,22 @@ fn interrupted_migration_is_restarted_from_a_clean_staging_dir() {
     let staging = base.path().join("state/tanken.migrating");
     fs::create_dir_all(&staging).unwrap();
     fs::write(staging.join("partial"), "half").unwrap();
+    let config_staging = base
+        .path()
+        .join("config/cosmic/io.github.Ashex.Tanken.migrating");
+    fs::create_dir_all(&config_staging).unwrap();
+    fs::write(config_staging.join("partial"), "half").unwrap();
 
     assert!(migrate(&roots(base.path())).unwrap().state_copied);
 
     assert!(!staging.exists());
+    assert!(!config_staging.exists());
+    assert!(
+        !base
+            .path()
+            .join("config/cosmic/io.github.Ashex.migrating")
+            .exists()
+    );
     assert!(!base.path().join("state/tanken/partial").exists());
     assert!(
         base.path()

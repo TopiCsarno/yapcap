@@ -9,7 +9,7 @@ const LEGACY_DIR_NAME: &str = "yapcap";
 const CURRENT_DIR_NAME: &str = "tanken";
 const LEGACY_APP_ID: &str = "io.github.TopiCsarno.YapCap";
 const SKIPPED_ENTRIES: [&str; 3] = ["logs", "refresh-owner.lock", "config-write.lock"];
-const STAGING_EXTENSION: &str = "migrating";
+const STAGING_SUFFIX: &str = ".migrating";
 const MIGRATION_LOCK: &str = ".tanken-migration.lock";
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -96,7 +96,7 @@ fn copy_tree_once(
     if !from.is_dir() || holds_data(to)? {
         return Ok(false);
     }
-    let staging = to.with_extension(STAGING_EXTENSION);
+    let staging = staging_path(to);
     if staging.exists() {
         fs::remove_dir_all(&staging)?;
     }
@@ -107,6 +107,12 @@ fn copy_tree_once(
     }
     fs::rename(&staging, to)?;
     Ok(true)
+}
+
+fn staging_path(target: &Path) -> PathBuf {
+    let mut name = target.file_name().unwrap_or_default().to_os_string();
+    name.push(STAGING_SUFFIX);
+    target.with_file_name(name)
 }
 
 fn holds_data(dir: &Path) -> io::Result<bool> {

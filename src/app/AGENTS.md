@@ -1,6 +1,6 @@
 # App
 
-The COSMIC application layer: `AppModel`, the `Message` enum and its handlers, panel rendering, refresh scheduling, login orchestration, and popup views. Provider network/storage logic lives in `src/providers/`, persisted state in `src/runtime/`, `src/shared_state/`, and `src/config/`; this directory adapts them to UI state.
+The COSMIC application layer: `AppModel`, the `Message` enum and its handlers, panel rendering, refresh scheduling, login orchestration, and popup views. Provider network/storage logic lives in `src/providers/`, persisted state in `src/runtime.rs`, `src/shared_state.rs`, and `src/config.rs` (+ `src/config/`); this directory adapts them to UI state.
 
 ## File map
 

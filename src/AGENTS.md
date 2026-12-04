@@ -3,7 +3,7 @@
 Crate `tanken` (binary `tanken`). `main.rs` declares every top-level module and starts the COSMIC applet (panel mode when a `COSMIC_PANEL_*` env var is present, standalone window otherwise). Repo-wide rules and the architecture overview are in the root AGENTS.md; this file is the module map.
 
 ## Startup order (`main.rs`)
-- `legacy_migration::migrate_legacy_data()` runs first, before i18n and logging, because it moves state that logging and runtime would otherwise create fresh. Its result is only logged after `logging::init` succeeds. Keep that order.
+- `legacy_migration::migrate_legacy_data()` runs first, before i18n and logging, because logging creates `~/.local/state/tanken/logs`, and a target that already holds data is never migrated into. It copies (never moves) the YapCap data. Its result is only logged after `logging::init` succeeds. Keep that order.
 - Then `i18n::init`, then `logging::init`, then `cosmic::applet::run` / `cosmic::app::run`.
 
 ## Module map

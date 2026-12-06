@@ -18,7 +18,9 @@ use super::{
     ProviderIconStyle, ProviderId, Size, UsageAmountFormat, progress_bar, provider_icon_handle,
     row, usage_display, widget,
 };
-use crate::model::AppletWindows;
+use crate::model::{AppletWindows, UsageWindow};
+
+const WEEKLY_WINDOW_MIN_SECONDS: i64 = 6 * 24 * 3600;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct PanelDisplayOptions {
@@ -282,6 +284,22 @@ fn applet_bar_column(layout: AppletBarLayout, bar_width: f32) -> Element<'static
         .into()
 }
 
+fn is_weekly_window(window: &UsageWindow) -> bool {
+    window
+        .window_seconds
+        .is_some_and(|seconds| seconds >= WEEKLY_WINDOW_MIN_SECONDS)
+}
+
+fn weekly_limit_hit(
+    primary: &UsageWindow,
+    secondary: &UsageWindow,
+    now: chrono::DateTime<chrono::Utc>,
+) -> bool {
+    [primary, secondary].into_iter().any(|window| {
+        is_weekly_window(window) && usage_display::displayed_percent(window, now) >= 100.0
+    })
+}
+
 pub(super) fn applet_bar_layout(
     windows: Option<AppletWindows<'_>>,
     now: chrono::DateTime<chrono::Utc>,
@@ -295,14 +313,21 @@ pub(super) fn applet_bar_layout(
     let primary_level =
         UsageLevel::from_used(usage_display::displayed_percent(windows.primary, now));
     match windows.secondary {
-        Some(secondary) => AppletBarLayout::two_bar(
-            primary,
-            usage_display::displayed_amount_percent(secondary, now, usage_amount_format),
-        )
-        .with_levels(
-            primary_level,
-            UsageLevel::from_used(usage_display::displayed_percent(secondary, now)),
-        ),
+        Some(secondary) => {
+            let secondary_level =
+                UsageLevel::from_used(usage_display::displayed_percent(secondary, now));
+            let (primary_level, secondary_level) =
+                if weekly_limit_hit(windows.primary, secondary, now) {
+                    (UsageLevel::Critical, UsageLevel::Critical)
+                } else {
+                    (primary_level, secondary_level)
+                };
+            AppletBarLayout::two_bar(
+                primary,
+                usage_display::displayed_amount_percent(secondary, now, usage_amount_format),
+            )
+            .with_levels(primary_level, secondary_level)
+        }
         None => AppletBarLayout::single_bar(primary).with_levels(primary_level, UsageLevel::Normal),
     }
 }

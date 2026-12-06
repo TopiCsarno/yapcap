@@ -4,6 +4,7 @@ use super::applet::{
     applet_percent_cell_alignment, applet_percent_cell_width, applet_percent_text,
     panel_button_size, panel_cells, select_provider,
 };
+use super::meter::UsageLevel;
 use super::popup_view::{
     account_page_next, account_page_previous, clamp_account_page, pager_account_label,
     provider_viewport, provider_viewport_navigation_visible,
@@ -30,7 +31,7 @@ use crate::shared_state::{
     ProviderRefreshRequest, RefreshRequestReason, SharedControlState, SharedRuntimeState,
 };
 use crate::updates::UpdateStatus;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use cosmic::cosmic_config::CosmicConfigEntry as _;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -1219,6 +1220,196 @@ fn applet_bar_layout_preserves_single_bar_shape() {
     );
 
     assert_eq!(layout, AppletBarLayout::single_bar(37.5));
+}
+
+fn limit_window(
+    label: &str,
+    used_percent: f32,
+    window_seconds: i64,
+    reset_at: Option<DateTime<Utc>>,
+) -> UsageWindow {
+    UsageWindow {
+        label: label.to_string(),
+        used_percent,
+        reset_at,
+        window_seconds: Some(window_seconds),
+        reset_description: None,
+        group: None,
+    }
+}
+
+fn limit_bar_layout(provider: ProviderId, windows: Vec<UsageWindow>) -> AppletBarLayout {
+    let snapshot = UsageSnapshot {
+        provider,
+        source: "test".to_string(),
+        updated_at: Utc::now(),
+        headline: UsageHeadline(0),
+        windows,
+        provider_cost: None,
+        extra_usage: None,
+        identity: ProviderIdentity::default(),
+    };
+
+    applet_bar_layout(
+        snapshot.applet_windows(),
+        snapshot.updated_at,
+        UsageAmountFormat::Used,
+    )
+}
+
+#[test]
+fn applet_bar_layout_colors_both_bars_when_weekly_limit_is_hit() {
+    let layout = limit_bar_layout(
+        ProviderId::Codex,
+        vec![
+            limit_window(
+                "Session",
+                20.0,
+                18_000,
+                Some(Utc::now() + chrono::Duration::hours(2)),
+            ),
+            limit_window(
+                "Weekly",
+                100.0,
+                604_800,
+                Some(Utc::now() + chrono::Duration::days(5)),
+            ),
+        ],
+    );
+
+    assert_eq!(
+        layout,
+        AppletBarLayout {
+            primary: 20.0,
+            secondary: Some(100.0),
+            primary_level: UsageLevel::Critical,
+            secondary_level: UsageLevel::Critical,
+        }
+    );
+}
+
+#[test]
+fn applet_bar_layout_keeps_weekly_bar_normal_when_only_session_limit_is_hit() {
+    let layout = limit_bar_layout(
+        ProviderId::Codex,
+        vec![
+            limit_window(
+                "Session",
+                100.0,
+                18_000,
+                Some(Utc::now() + chrono::Duration::hours(2)),
+            ),
+            limit_window(
+                "Weekly",
+                40.0,
+                604_800,
+                Some(Utc::now() + chrono::Duration::days(5)),
+            ),
+        ],
+    );
+
+    assert_eq!(
+        layout,
+        AppletBarLayout {
+            primary: 100.0,
+            secondary: Some(40.0),
+            primary_level: UsageLevel::Critical,
+            secondary_level: UsageLevel::Normal,
+        }
+    );
+}
+
+#[test]
+fn applet_bar_layout_keeps_per_bar_levels_until_weekly_limit_is_hit() {
+    let layout = limit_bar_layout(
+        ProviderId::Codex,
+        vec![
+            limit_window(
+                "Session",
+                20.0,
+                18_000,
+                Some(Utc::now() + chrono::Duration::hours(2)),
+            ),
+            limit_window(
+                "Weekly",
+                95.0,
+                604_800,
+                Some(Utc::now() + chrono::Duration::days(5)),
+            ),
+        ],
+    );
+
+    assert_eq!(
+        layout,
+        AppletBarLayout {
+            primary: 20.0,
+            secondary: Some(95.0),
+            primary_level: UsageLevel::Normal,
+            secondary_level: UsageLevel::Critical,
+        }
+    );
+}
+
+#[test]
+fn applet_bar_layout_ignores_weekly_limit_hit_after_reset() {
+    let layout = limit_bar_layout(
+        ProviderId::Codex,
+        vec![
+            limit_window(
+                "Session",
+                20.0,
+                18_000,
+                Some(Utc::now() + chrono::Duration::hours(2)),
+            ),
+            limit_window(
+                "Weekly",
+                100.0,
+                604_800,
+                Some(Utc::now() - chrono::Duration::hours(1)),
+            ),
+        ],
+    );
+
+    assert_eq!(
+        layout,
+        AppletBarLayout {
+            primary: 20.0,
+            secondary: Some(0.0),
+            primary_level: UsageLevel::Normal,
+            secondary_level: UsageLevel::Normal,
+        }
+    );
+}
+
+#[test]
+fn applet_bar_layout_colors_both_bars_when_claude_weekly_primary_is_hit() {
+    let layout = limit_bar_layout(
+        ProviderId::Claude,
+        vec![
+            limit_window(
+                "Weekly",
+                100.0,
+                604_800,
+                Some(Utc::now() + chrono::Duration::days(5)),
+            ),
+            limit_window(
+                "Session",
+                10.0,
+                18_000,
+                Some(Utc::now() + chrono::Duration::hours(2)),
+            ),
+        ],
+    );
+
+    assert_eq!(
+        layout,
+        AppletBarLayout {
+            primary: 100.0,
+            secondary: Some(10.0),
+            primary_level: UsageLevel::Critical,
+            secondary_level: UsageLevel::Critical,
+        }
+    );
 }
 
 #[test]

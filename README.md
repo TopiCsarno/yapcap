@@ -275,7 +275,7 @@ Also under **Settings**:
 
 - **Usage format** — show quota as *used* (how much you've consumed) or *left* (how much remains).
 - **Panel value** — percent, monetary amount, or both. Providers without monetary data fall back to percent.
-- **In panel** — every enabled provider shows its selected account in the panel by default; turn a provider off individually with its **In panel** switch. Additional accounts can be shown side by side per account, and only panel-visible accounts are refreshed.
+- **In panel** — every enabled provider shows its selected account in the panel by default; turn a provider off individually with its **In panel** switch. Additional accounts can be shown side by side per account. Refreshes cover each provider's selected and panel-flagged accounts.
 - **Panel text size** — adjustable from 8 to 24.
 - **Reset time format** — relative durations (`Resets in 2d 4h`) or absolute local times (`Resets Wednesday at 8:25 AM`).
 - **Auto-refresh interval** — how often YapCap polls the provider APIs in the background.

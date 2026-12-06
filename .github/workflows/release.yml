@@ -80,3 +80,49 @@ jobs:
             dist/checksums.txt
           generate_release_notes: true
           fail_on_unmatched_files: true
+
+  aur-package:
+    name: Build AUR package
+    needs: release
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Refresh packages
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed namcap
+
+      - name: Render PKGBUILD from the published release
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          TARBALL="tanken-${VERSION}-x86_64-linux.tar.gz"
+          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/packaging/aur/PKGBUILD" -o PKGBUILD
+          curl -fsSL "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/${TARBALL}" -o "${TARBALL}"
+          SHA256="$(sha256sum "${TARBALL}" | cut -d' ' -f1)"
+          sed -i \
+            -e "s/^pkgver=.*/pkgver=${VERSION}/" \
+            -e "s/^sha256sums_x86_64=.*/sha256sums_x86_64=('${SHA256}')/" \
+            PKGBUILD
+
+      - name: Build package
+        run: |
+          useradd -m builder
+          chown -R builder:builder .
+          DEPS="$(runuser -u builder -- makepkg --printsrcinfo | sed -n 's/^[[:space:]]*depends = //p')"
+          pacman -S --noconfirm --needed ${DEPS}
+          runuser -u builder -- makepkg --noconfirm
+          runuser -u builder -- makepkg --printsrcinfo > .SRCINFO
+
+      - name: Lint PKGBUILD
+        run: namcap PKGBUILD
+
+      - name: Upload AUR artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: cosmic-ext-applet-tanken-bin
+          if-no-files-found: error
+          include-hidden-files: true
+          path: |
+            PKGBUILD
+            .SRCINFO
+            *.pkg.tar.zst

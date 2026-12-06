@@ -1,0 +1,33 @@
+# Maintainer: Evelyn <noemail@kandake.africa>
+
+pkgname=cosmic-ext-applet-tanken-bin
+pkgver=1.1.0
+pkgrel=1
+pkgdesc='COSMIC panel applet for AI coding usage tracking'
+arch=('x86_64')
+url='https://github.com/Ashex/tanken'
+license=('MPL-2.0')
+depends=(
+  'glibc'
+  'gcc-libs'
+  'fontconfig'
+  'openssl'
+  'wayland'
+  'libxkbcommon'
+)
+provides=('cosmic-ext-applet-tanken')
+conflicts=('cosmic-ext-applet-tanken')
+options=('!strip')
+source_x86_64=("tanken-${pkgver}-x86_64-linux.tar.gz::${url}/releases/download/v${pkgver}/tanken-${pkgver}-x86_64-linux.tar.gz")
+sha256sums_x86_64=('SKIP')
+
+package() {
+  cd "tanken-${pkgver}-x86_64-linux"
+
+  install -Dm755 tanken "${pkgdir}/usr/bin/tanken"
+  install -Dm644 resources/app.desktop "${pkgdir}/usr/share/applications/io.github.Ashex.Tanken.desktop"
+  install -Dm644 resources/app.metainfo.xml "${pkgdir}/usr/share/metainfo/io.github.Ashex.Tanken.metainfo.xml"
+  install -Dm644 resources/tanken.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/io.github.Ashex.Tanken.svg"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

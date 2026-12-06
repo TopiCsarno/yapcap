@@ -43,7 +43,7 @@
         {
           "type": "git",
           "url": "https://github.com/Ashex/tanken.git",
-          "commit": "9f40647fd60db17bfb52dd9ef58019787453c000"
+          "commit": "a9c7e5f842ad463dd6d53a930ca6e5174d1b8363"
         },
         "cargo-sources.json"
       ]

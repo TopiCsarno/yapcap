@@ -1,3 +1,4 @@
+mod command_code_login;
 mod empty;
 mod login_controls;
 mod rows;
@@ -6,15 +7,17 @@ use self::empty::empty_accounts_state;
 use self::login_controls::{
     antigravity_login_controls, claude_login_controls, codex_login_controls,
     copilot_login_controls, cursor_scan_controls, gemini_login_controls, grok_login_controls,
-    kimi_login_controls, minimax_login_controls, opencode_go_login_controls, zai_login_controls,
+    kimi_login_controls, minimax_login_controls, opencode_go_login_controls,
+    openrouter_login_controls, synthetic_login_controls, zai_login_controls,
 };
 use self::rows::{
-    AccountRowPosition, account_action_container, account_selector_list, account_settings_row,
+    AccountPanelToggle, AccountRowPosition, account_action_container, account_selector_list,
+    account_settings_row,
 };
 use super::super::{
     Alignment, AppState, Config, DetectionSnapshot, Element, Length, Message, ProviderId,
     ProviderLoginStates, component_container_style, container, detected_without_accounts, fl,
-    provider_icon_handle, provider_icon_variant, row, settings_block_enabled, widget,
+    provider_icon_handle, row, settings_block_enabled, widget,
 };
 use crate::providers::cursor::CursorScanState;
 use crate::providers::interface::{ProviderAccountFacts, ProviderLoginKind};
@@ -46,7 +49,11 @@ pub(super) fn provider_settings_view<'a>(
 
     let provider_title = container(
         row![
-            widget::icon::icon(provider_icon_handle(provider_id, provider_icon_variant())).size(22),
+            widget::icon::icon(provider_icon_handle(
+                provider_id,
+                config.provider_icon_style
+            ))
+            .size(22),
             widget::text(provider_id.label()).size(18),
         ]
         .spacing(10)
@@ -117,9 +124,21 @@ pub(super) fn provider_settings_view<'a>(
             kimi_login_controls(logins.kimi, enabled),
             logins.kimi.is_some(),
         ),
+        ProviderLoginKind::Synthetic => (
+            synthetic_login_controls(logins.synthetic, enabled),
+            logins.synthetic.is_some(),
+        ),
+        ProviderLoginKind::OpenRouter => (
+            openrouter_login_controls(logins.openrouter, enabled),
+            logins.openrouter.is_some(),
+        ),
         ProviderLoginKind::Antigravity => (
             antigravity_login_controls(logins.antigravity, enabled),
             logins.antigravity.is_some(),
+        ),
+        ProviderLoginKind::CommandCode => (
+            command_code_login::controls(logins.command_code, enabled),
+            logins.command_code.is_some(),
         ),
         ProviderLoginKind::OpenCodeGo => (
             opencode_go_login_controls(logins.opencode_go, enabled),
@@ -140,6 +159,8 @@ pub(super) fn provider_settings_view<'a>(
         state,
         provider_id,
         account_facts: &account_facts,
+        panel_ids: config.panel_account_ids(provider_id),
+        provider_in_panel: config.provider_shown_in_panel(provider_id),
         enabled,
         login_active,
         login_controls,
@@ -161,6 +182,8 @@ struct AccountSettingsContext<'a, 'd> {
     state: &'a AppState,
     provider_id: ProviderId,
     account_facts: &'d [ProviderAccountFacts],
+    panel_ids: &'a [String],
+    provider_in_panel: bool,
     enabled: bool,
     login_active: bool,
     login_controls: Element<'a, Message>,
@@ -175,6 +198,8 @@ fn account_settings_section<'a, 'd>(
         state,
         provider_id,
         account_facts,
+        panel_ids,
+        provider_in_panel,
         enabled,
         login_active,
         login_controls,
@@ -217,6 +242,12 @@ fn account_settings_section<'a, 'd>(
                 provider_id,
                 account,
                 &selected_ids,
+                AccountPanelToggle::resolve(
+                    &account.account_id,
+                    panel_ids,
+                    selected_ids.first().copied(),
+                    provider_in_panel,
+                ),
                 active_id,
                 enabled,
                 AccountRowPosition {

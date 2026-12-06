@@ -1,9 +1,10 @@
 use super::{
-    AccountSelectionStatus, AppModel, Config, CosmicConfigEntry, Id, Message, PagerDirection,
-    PanelIconStyle, PopupRoute, ProviderId, ProviderRefreshResult, ResetTimeFormat, Size, Task,
-    UpdateStatus, UsageAmountFormat, app_popup, demo_env, destroy_popup, format_retry_delay,
-    panel_button_size, popup_view, refresh_provider_account_statuses_task, registry, runtime,
-    select_provider, update_retry_delay, update_retry_task,
+    AccountSelectionStatus, AppModel, Config, Id, Message, PagerDirection, PanelIconStyle,
+    PanelValueDisplay, PopupRoute, ProviderIconStyle, ProviderId, ProviderRefreshResult,
+    ResetTimeFormat, Size, Task, UpdateStatus, UsageAmountFormat, app_popup, demo_env,
+    destroy_popup, format_retry_delay, panel_button_size, popup_view,
+    refresh_provider_account_statuses_task, registry, runtime, select_provider, update_retry_delay,
+    update_retry_task,
 };
 use crate::config::APP_ID;
 use crate::shared_state::{self, ProviderRefreshRequest, RefreshRequestReason};
@@ -14,41 +15,83 @@ impl AppModel {
         &mut self,
         refresh_result: ProviderRefreshResult,
     ) -> Task<Message> {
-        let ProviderRefreshResult { provider, accounts } = refresh_result;
+        let ProviderRefreshResult {
+            batch_token,
+            account_id,
+            provider,
+            accounts,
+        } = refresh_result;
         let refreshed_provider = provider.provider;
-        let refreshed_selected_ids = provider.selected_account_ids.clone();
+        let Some(batch_index) = self.refresh_batches.iter().position(|batch| {
+            batch.provider == refreshed_provider
+                && batch.token == batch_token
+                && batch.pending_account_ids.contains(&account_id)
+        }) else {
+            return Task::none();
+        };
+        let was_selected = self
+            .state
+            .provider(refreshed_provider)
+            .is_some_and(|entry| entry.selected_account_ids.contains(&account_id));
+        let discovered = registry::discover_accounts(refreshed_provider, &self.config);
+        let account_is_current = discovered
+            .iter()
+            .any(|account| account.account_id == account_id);
+        let accepted_accounts = accounts
+            .into_iter()
+            .filter(|account| account.account_id == account_id && account_is_current)
+            .collect::<Vec<_>>();
         tracing::info!(
             process_id = %self.process_info.id,
             owner_status = self.owner_status(),
             provider = refreshed_provider.label(),
-            account_count = accounts.len(),
+            account_count = accepted_accounts.len(),
             "provider refresh finished"
         );
-        self.state.upsert_provider(provider);
-        for account in accounts {
+        for account in accepted_accounts {
             self.state.upsert_account(account);
         }
-        super::session::sync_metadata_after_refresh(self, refreshed_provider);
-        if self.config.selected_account_ids(refreshed_provider) != refreshed_selected_ids.as_slice()
-        {
-            self.write_config(|new_config| {
-                new_config
-                    .selected_account_ids_mut(refreshed_provider)
-                    .clone_from(&refreshed_selected_ids);
-            });
+        if was_selected && let Some(current) = self.state.provider_mut(refreshed_provider) {
+            current.account_status = provider.account_status;
+            current.error = provider.error;
         }
+        self.refresh_batches[batch_index]
+            .pending_account_ids
+            .retain(|pending_id| pending_id != &account_id);
+        let final_slot = self.refresh_batches[batch_index]
+            .pending_account_ids
+            .is_empty();
+        if !final_slot {
+            self.persist_runtime_if_owner("provider_refresh_account_finished");
+            self.sync_panel_suggested_bounds();
+            return Task::none();
+        }
+        let batch = self.refresh_batches.remove(batch_index);
+        self.state.finish_provider_refresh(refreshed_provider);
+        super::session::sync_metadata_after_refresh(self, refreshed_provider);
         self.persist_runtime_if_owner("provider_refresh_finished");
-        self.consume_shared_refresh_request(refreshed_provider);
+        if batch.request.is_some_and(|request| {
+            self.shared_control
+                .requests
+                .iter()
+                .any(|current| current == &request)
+        }) {
+            self.consume_shared_refresh_request(refreshed_provider);
+        }
         self.selected_provider = select_provider(self.selected_provider, &self.state);
         self.sync_panel_suggested_bounds();
+        let next_refresh = self.schedule_shared_control_refreshes();
         if refreshed_provider == ProviderId::Cursor {
-            return refresh_provider_account_statuses_task(
-                &self.config,
-                &self.state,
-                ProviderId::Cursor,
-            );
+            return Task::batch([
+                next_refresh,
+                refresh_provider_account_statuses_task(
+                    &self.config,
+                    &self.state,
+                    ProviderId::Cursor,
+                ),
+            ]);
         }
-        Task::none()
+        next_refresh
     }
 
     pub(super) fn consume_shared_refresh_request(&mut self, provider: ProviderId) {
@@ -133,7 +176,7 @@ impl AppModel {
     }
 
     pub(super) fn sync_panel_suggested_bounds(&mut self) {
-        let (w, h) = panel_button_size(&self.core, &self.state, self.config.panel_icon_style);
+        let (w, h) = panel_button_size(&self.core, &self.state, &self.config);
         self.core.applet.suggested_bounds = Some(Size::new(w, h));
     }
 
@@ -181,7 +224,7 @@ impl AppModel {
     }
 
     fn request_refresh_for_selected_provider(&mut self, provider: ProviderId) -> Task<Message> {
-        if !super::selected_account_refresh_due(&self.config, &self.state, provider) {
+        if !super::refresh::provider_refresh_due(&self.config, &self.state, provider) {
             return Task::none();
         }
         self.request_provider_refresh(provider, RefreshRequestReason::ProviderSelected)
@@ -192,12 +235,34 @@ impl AppModel {
         provider: ProviderId,
         reason: RefreshRequestReason,
     ) -> Task<Message> {
+        self.write_provider_refresh_request(provider, reason, Vec::new())
+    }
+
+    pub(super) fn request_provider_refresh_after_reauth(
+        &mut self,
+        provider: ProviderId,
+        account_id: String,
+    ) -> Task<Message> {
+        self.write_provider_refresh_request(
+            provider,
+            RefreshRequestReason::AccountAction,
+            vec![account_id],
+        )
+    }
+
+    fn write_provider_refresh_request(
+        &mut self,
+        provider: ProviderId,
+        reason: RefreshRequestReason,
+        reauthenticated_account_ids: Vec<String>,
+    ) -> Task<Message> {
         let mut shared_control = self.shared_control.clone();
         shared_control.upsert_request(ProviderRefreshRequest {
             provider,
             reason,
             requested_at: Utc::now(),
             requesting_process_id: self.process_info.id.clone(),
+            reauthenticated_account_ids,
         });
         match shared_state::save_control(APP_ID, &shared_control) {
             Ok(()) => {
@@ -264,48 +329,6 @@ impl AppModel {
         )))
     }
 
-    pub(super) fn write_config(&mut self, f: impl FnOnce(&mut Config)) -> bool {
-        let mut new_config = self.config.clone();
-        f(&mut new_config);
-        if new_config == self.config {
-            return true;
-        }
-        if demo_env::is_active() {
-            self.config = new_config;
-            return true;
-        }
-        let ctx = match crate::config::cosmic_config_context(
-            <Self as cosmic::Application>::APP_ID,
-            Config::VERSION,
-        ) {
-            Ok(ctx) => ctx,
-            Err(error) => {
-                tracing::error!(
-                    pid = self.process_info.pid,
-                    process_id = %self.process_info.id,
-                    owner_status = self.owner_status(),
-                    error = ?error,
-                    "failed to open config for writing"
-                );
-                return false;
-            }
-        };
-        if let Err(error) =
-            crate::config::write_changed_config_entries(&ctx, &self.config, &new_config)
-        {
-            tracing::error!(
-                pid = self.process_info.pid,
-                process_id = %self.process_info.id,
-                owner_status = self.owner_status(),
-                error = ?error,
-                "failed to write config"
-            );
-            return false;
-        }
-        self.config = new_config;
-        true
-    }
-
     pub(super) fn set_provider_enabled(
         &mut self,
         provider: ProviderId,
@@ -323,6 +346,9 @@ impl AppModel {
         self.write_config(|new_config| {
             new_config.set_provider_enabled(provider, enabled);
             new_config.selected_provider = selected_provider;
+            if !enabled {
+                new_config.panel_account_ids_mut(provider).clear();
+            }
         });
         tracing::info!(
             process_id = %self.process_info.id,
@@ -332,6 +358,11 @@ impl AppModel {
             selected_provider = self.selected_provider.label(),
             "provider enabled setting changed"
         );
+        let termination = if enabled {
+            Task::none()
+        } else {
+            self.terminate_refresh_batch(provider)
+        };
         runtime::reconcile_provider(&self.config, &self.detection, &mut self.state, provider);
         self.sync_panel_suggested_bounds();
         if enabled
@@ -340,10 +371,13 @@ impl AppModel {
                 .provider(provider)
                 .is_some_and(|entry| entry.account_status == AccountSelectionStatus::Ready)
         {
-            return self.request_provider_refresh(provider, RefreshRequestReason::AccountAction);
+            return Task::batch([
+                termination,
+                self.request_provider_refresh(provider, RefreshRequestReason::AccountAction),
+            ]);
         }
         self.persist_runtime_if_owner("provider_setting_changed");
-        Task::none()
+        termination
     }
 
     pub(super) fn set_refresh_interval(&mut self, interval_seconds: u64) -> Task<Message> {
@@ -403,6 +437,107 @@ impl AppModel {
         Task::none()
     }
 
+    pub(super) fn toggle_pinned_quota_group(
+        &mut self,
+        provider: ProviderId,
+        group: String,
+    ) -> Task<Message> {
+        let previous = self
+            .config
+            .pinned_quota_group(provider)
+            .map(ToOwned::to_owned);
+        self.write_config(|new_config| {
+            new_config.toggle_pinned_quota_group(provider, &group);
+        });
+        tracing::info!(
+            process_id = %self.process_info.id,
+            provider = provider.label(),
+            previous = ?previous,
+            pinned = ?self.config.pinned_quota_group(provider),
+            "pinned quota group toggled"
+        );
+        Task::none()
+    }
+
+    pub(super) fn set_panel_value_display(
+        &mut self,
+        value_display: PanelValueDisplay,
+    ) -> Task<Message> {
+        let previous = self.config.panel_value_display;
+        self.write_config(|new_config| {
+            new_config.panel_value_display = value_display;
+        });
+        tracing::info!(
+            process_id = %self.process_info.id,
+            previous = ?previous,
+            value_display = ?value_display,
+            "panel value display setting changed"
+        );
+        self.sync_panel_suggested_bounds();
+        Task::none()
+    }
+
+    pub(super) fn set_provider_shown_in_panel(
+        &mut self,
+        provider: ProviderId,
+        shown: bool,
+    ) -> Task<Message> {
+        self.write_config(|new_config| {
+            if shown {
+                new_config.panel_hidden_providers.remove(&provider);
+            } else {
+                new_config.panel_hidden_providers.insert(provider);
+            }
+        });
+        tracing::info!(
+            process_id = %self.process_info.id,
+            provider = provider.label(),
+            shown,
+            "provider panel visibility changed"
+        );
+        self.sync_panel_suggested_bounds();
+        Task::none()
+    }
+
+    pub(super) fn set_up_provider(&mut self, provider: ProviderId) -> Task<Message> {
+        let task = self.set_provider_enabled(provider, true);
+        self.navigate_to(PopupRoute::ManageAccounts(provider));
+        task
+    }
+
+    pub(super) fn set_provider_icon_style(&mut self, style: ProviderIconStyle) -> Task<Message> {
+        let previous = self.config.provider_icon_style;
+        self.write_config(|new_config| {
+            new_config.provider_icon_style = style;
+        });
+        tracing::info!(
+            process_id = %self.process_info.id,
+            previous = ?previous,
+            style = ?style,
+            "provider icon style setting changed"
+        );
+        Task::none()
+    }
+
+    pub(super) fn set_panel_font_size(&mut self, value: u16) -> Task<Message> {
+        let value = value.clamp(
+            crate::config::PANEL_FONT_SIZE_MIN,
+            crate::config::PANEL_FONT_SIZE_MAX,
+        );
+        let previous = self.config.panel_font_size;
+        self.write_config(|new_config| {
+            new_config.panel_font_size = value;
+        });
+        tracing::info!(
+            process_id = %self.process_info.id,
+            previous,
+            value,
+            "panel font size setting changed"
+        );
+        self.sync_panel_suggested_bounds();
+        Task::none()
+    }
+
     pub(super) fn on_host_cli_auth_changed(&mut self) {
         if demo_env::is_active() {
             return;
@@ -443,12 +578,12 @@ impl AppModel {
         self.sync_panel_suggested_bounds();
     }
 
-    pub(super) fn on_config_update(&mut self, update: Config, keys: &[&str]) {
+    pub(super) fn on_config_update(&mut self, update: Config, keys: &[&str]) -> Task<Message> {
         let mut config = self.config.clone();
         config.apply_watcher_update(update, keys);
         demo_env::apply_config(&mut config);
         if config == self.config {
-            return;
+            return Task::none();
         }
         tracing::info!(
             process_id = %self.process_info.id,
@@ -462,10 +597,21 @@ impl AppModel {
         );
         self.config = config;
         runtime::reconcile_state(&self.config, &self.detection, &mut self.state);
+        let mut termination_tasks = Vec::new();
+        for provider in ProviderId::ALL {
+            if !self
+                .state
+                .provider(provider)
+                .is_some_and(|entry| entry.enabled)
+            {
+                termination_tasks.push(self.terminate_refresh_batch(provider));
+            }
+        }
         demo_env::apply(&self.config, &mut self.state);
         self.selected_provider = select_provider(self.config.selected_provider, &self.state);
         self.persist_runtime_if_owner("external_config_update");
         self.sync_panel_suggested_bounds();
+        Task::batch(termination_tasks)
     }
 
     pub(super) fn on_shared_runtime_update(
@@ -475,6 +621,7 @@ impl AppModel {
         let mut next_state = shared_runtime.app_state;
         runtime::reconcile_shared_state(&self.config, &self.detection, &mut next_state);
         demo_env::apply(&self.config, &mut next_state);
+        self.restore_refresh_batch_markers(&mut next_state);
         if self.state == next_state {
             return;
         }
@@ -492,6 +639,36 @@ impl AppModel {
         self.state = next_state;
         self.selected_provider = select_provider(self.config.selected_provider, &self.state);
         self.sync_panel_suggested_bounds();
+    }
+
+    pub(super) fn handle_toggle_account_panel_flag(
+        &mut self,
+        provider: ProviderId,
+        account_id: &str,
+    ) -> Task<Message> {
+        if !self
+            .state
+            .provider(provider)
+            .is_some_and(|entry| entry.enabled)
+        {
+            return Task::none();
+        }
+        if !self.write_config(|new_config| {
+            registry::toggle_account_panel_flag(provider, new_config, account_id);
+        }) {
+            return Task::none();
+        }
+        self.sync_panel_suggested_bounds();
+        if self
+            .config
+            .panel_account_ids(provider)
+            .iter()
+            .any(|id| id == account_id)
+        {
+            self.request_provider_refresh(provider, RefreshRequestReason::AccountAction)
+        } else {
+            Task::none()
+        }
     }
 
     pub(super) fn toggle_account_selection(
@@ -566,6 +743,7 @@ impl AppModel {
 pub(super) fn popup_route_label(route: PopupRoute) -> &'static str {
     match route {
         PopupRoute::ProviderDetail => "provider_detail",
+        PopupRoute::CodexReset => "codex_reset",
         PopupRoute::Settings => "settings",
         PopupRoute::ManageProviders => "manage_providers",
         PopupRoute::ManageAccounts(provider) => match provider {
@@ -577,9 +755,12 @@ pub(super) fn popup_route_label(route: PopupRoute) -> &'static str {
             ProviderId::Minimax => "manage_accounts_minimax",
             ProviderId::Zai => "manage_accounts_zai",
             ProviderId::Kimi => "manage_accounts_kimi",
+            ProviderId::Synthetic => "manage_accounts_synthetic",
             ProviderId::Antigravity => "manage_accounts_antigravity",
             ProviderId::OpenCodeGo => "manage_accounts_opencode_go",
             ProviderId::Grok => "manage_accounts_grok",
+            ProviderId::CommandCode => "manage_accounts_command_code",
+            ProviderId::OpenRouter => "manage_accounts_openrouter",
         },
         PopupRoute::About => "about",
     }
@@ -591,6 +772,7 @@ pub(super) fn popup_route_provider_label(
 ) -> &'static str {
     match route {
         PopupRoute::ProviderDetail => selected_provider.label(),
+        PopupRoute::CodexReset => ProviderId::Codex.label(),
         PopupRoute::Settings | PopupRoute::ManageProviders | PopupRoute::About => "none",
         PopupRoute::ManageAccounts(provider) => provider.label(),
     }
@@ -620,9 +802,11 @@ fn managed_account_count(config: &Config) -> usize {
         + config.minimax_managed_accounts.len()
         + config.zai_managed_accounts.len()
         + config.kimi_managed_accounts.len()
+        + config.synthetic_managed_accounts.len()
         + config.antigravity_managed_accounts.len()
         + config.opencode_go_managed_accounts.len()
         + config.grok_managed_accounts.len()
+        + config.openrouter_managed_accounts.len()
 }
 
 #[cfg(test)]

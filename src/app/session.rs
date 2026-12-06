@@ -13,6 +13,7 @@ pub(super) fn delete_account(
         deleted = registry::delete_account(provider, account_id, new_config);
         if deleted {
             registry::sync_selected_ids_with_discoveries(new_config, provider);
+            registry::sync_panel_ids_with_discoveries(new_config, provider);
         }
     });
     if !deleted {
@@ -43,9 +44,12 @@ pub(super) fn start_login(app: &mut AppModel, provider: ProviderId) -> Task<Mess
         ProviderId::Minimax => login::start_login::<login::MinimaxLoginFlow>(app),
         ProviderId::Zai => login::start_login::<login::ZaiLoginFlow>(app),
         ProviderId::Kimi => login::start_login::<login::KimiLoginFlow>(app),
+        ProviderId::Synthetic => login::start_login::<login::SyntheticLoginFlow>(app),
+        ProviderId::OpenRouter => login::start_login::<login::OpenRouterLoginFlow>(app),
         ProviderId::Antigravity => login::start_login::<login::AntigravityLoginFlow>(app),
         ProviderId::OpenCodeGo => login::start_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::start_login::<login::GrokLoginFlow>(app),
+        ProviderId::CommandCode => login::start_login::<login::CommandCodeLoginFlow>(app),
         ProviderId::Cursor => Task::none(),
     }
 }
@@ -96,9 +100,12 @@ pub(super) fn cancel_login(app: &mut AppModel, provider: ProviderId) {
         ProviderId::Minimax => login::cancel_login::<login::MinimaxLoginFlow>(app),
         ProviderId::Zai => login::cancel_login::<login::ZaiLoginFlow>(app),
         ProviderId::Kimi => login::cancel_login::<login::KimiLoginFlow>(app),
+        ProviderId::Synthetic => login::cancel_login::<login::SyntheticLoginFlow>(app),
+        ProviderId::OpenRouter => login::cancel_login::<login::OpenRouterLoginFlow>(app),
         ProviderId::Antigravity => login::cancel_login::<login::AntigravityLoginFlow>(app),
         ProviderId::OpenCodeGo => login::cancel_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::cancel_login::<login::GrokLoginFlow>(app),
+        ProviderId::CommandCode => login::cancel_login::<login::CommandCodeLoginFlow>(app),
         ProviderId::Cursor => {}
     }
 }
@@ -116,6 +123,12 @@ pub(super) fn reauthenticate(
         ProviderId::Minimax => login::reauthenticate::<login::MinimaxLoginFlow>(app, account_id),
         ProviderId::Zai => login::reauthenticate::<login::ZaiLoginFlow>(app, account_id),
         ProviderId::Kimi => login::reauthenticate::<login::KimiLoginFlow>(app, account_id),
+        ProviderId::Synthetic => {
+            login::reauthenticate::<login::SyntheticLoginFlow>(app, account_id)
+        }
+        ProviderId::OpenRouter => {
+            login::reauthenticate::<login::OpenRouterLoginFlow>(app, account_id)
+        }
         ProviderId::Antigravity => {
             login::reauthenticate::<login::AntigravityLoginFlow>(app, account_id)
         }
@@ -123,6 +136,9 @@ pub(super) fn reauthenticate(
             login::reauthenticate::<login::OpenCodeGoLoginFlow>(app, account_id)
         }
         ProviderId::Grok => login::reauthenticate::<login::GrokLoginFlow>(app, account_id),
+        ProviderId::CommandCode => {
+            login::reauthenticate::<login::CommandCodeLoginFlow>(app, account_id)
+        }
         ProviderId::Cursor => app.reauthenticate_cursor_account(account_id),
     }
 }
@@ -146,9 +162,12 @@ pub(super) fn sync_metadata_after_refresh(app: &mut AppModel, provider: Provider
         | ProviderId::Minimax
         | ProviderId::Zai
         | ProviderId::Kimi
+        | ProviderId::Synthetic
+        | ProviderId::OpenRouter
         | ProviderId::Antigravity
         | ProviderId::OpenCodeGo
-        | ProviderId::Grok => {}
+        | ProviderId::Grok
+        | ProviderId::CommandCode => {}
     }
 }
 
@@ -226,6 +245,22 @@ mod tests {
     }
 
     #[test]
+    fn delete_account_prunes_selected_and_panel_ids() {
+        let _env = crate::test_support::test_env();
+        let mut app = test_app();
+        app.config.codex_managed_accounts.push(codex_account());
+        app.config.selected_codex_account_ids = vec!["codex-1".to_string()];
+        app.config.panel_codex_account_ids = vec!["codex-1".to_string()];
+
+        let task = delete_account(&mut app, ProviderId::Codex, "codex-1");
+
+        assert_eq!(task.units(), 0);
+        assert!(app.config.codex_managed_accounts.is_empty());
+        assert!(app.config.selected_codex_account_ids.is_empty());
+        assert!(app.config.panel_codex_account_ids.is_empty());
+    }
+
+    #[test]
     fn sync_metadata_after_refresh_clears_codex_legacy_snapshot_once_healthy() {
         let _env = crate::test_support::test_env();
         let mut app = test_app();
@@ -237,6 +272,7 @@ mod tests {
         );
         app.config.codex_managed_accounts.push(codex_account());
         app.config.selected_codex_account_ids = vec!["codex-1".to_string()];
+        super::super::tests::persist_config(&mut app);
         if let Some(provider) = app.state.provider_mut(ProviderId::Codex) {
             provider.selected_account_ids = vec!["codex-1".to_string()];
             provider.legacy_display_snapshot = Some(crate::model::UsageSnapshot {

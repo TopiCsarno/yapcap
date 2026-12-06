@@ -184,13 +184,13 @@
     const providerIconPath='../providers/';
     const yapcapIconPath='../icon.svg';
     const providers=[
-      {id:'codex',name:'Codex',icon:'codex-reversed.svg',email:'topi@example.com',accounts:['topi@example.com','work@example.com'],plan:'Plus',used:34,session:'1h 12m',weekly:52,enabled:true},
+      {id:'codex',name:'Codex',icon:'codex-color.svg',email:'topi@example.com',accounts:['topi@example.com','work@example.com'],plan:'Plus',used:34,session:'1h 12m',weekly:52,enabled:true},
       {id:'claude',name:'Claude',icon:'claude-color.svg',email:'topi@example.com',accounts:['topi@example.com','team@example.com'],plan:'Max',used:71,session:'2h 18m',weekly:47,enabled:true},
-      {id:'cursor',name:'Cursor',icon:'cursor-reversed.svg',email:'topi@example.com',accounts:[],plan:'Pro',used:19,session:'43m',weekly:35,enabled:true},
+      {id:'cursor',name:'Cursor',icon:'cursor.svg',email:'topi@example.com',accounts:[],plan:'Pro',used:19,session:'43m',weekly:35,enabled:true},
       {id:'gemini',name:'Gemini',icon:'gemini-color.svg',email:'topi@example.com',plan:'Pro',used:48,session:'3h 40m',weekly:63,enabled:true},
-      {id:'copilot',name:'Copilot',icon:'copilot-reversed.svg',email:'topi@example.com',plan:'Pro+',used:82,session:'6 days',weekly:82,enabled:true},
-      {id:'minimax',name:'Minimax',icon:'minimax-reversed.svg',email:'work key',plan:'API',used:27,session:'4h 5m',weekly:27,enabled:true},
-      {id:'kimi',name:'Kimi',icon:'kimi-reversed.svg',email:'personal key',plan:'K2',used:56,session:'2h 10m',weekly:56,enabled:true}
+      {id:'copilot',name:'Copilot',icon:'copilot-color.svg',email:'topi@example.com',plan:'Pro+',used:82,session:'6 days',weekly:82,enabled:true},
+      {id:'minimax',name:'Minimax',icon:'minimax-color.svg',email:'work key',plan:'API',used:27,session:'4h 5m',weekly:27,enabled:true},
+      {id:'kimi',name:'Kimi',icon:'kimi-color.svg',email:'personal key',plan:'K2',used:56,session:'2h 10m',weekly:56,enabled:true}
     ];
     const query=new URLSearchParams(location.search); const requestedProvider=query.get('provider'); const initialProvider=providers.some(p=>p.id===requestedProvider)?requestedProvider:'cursor';
     const state={page:query.get('page')==='detail'?'detail':'accounts',provider:initialProvider,setting:initialProvider,accountPage:0,overviewStart:0,refresh:'5 min',amount:'Used',reset:'Relative',panel:'logo-bars',updateAvailable:true,availableVersion:'0.7.0'};

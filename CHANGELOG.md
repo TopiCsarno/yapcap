@@ -9,10 +9,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added COSMIC panel cells for every enabled provider's selected account, with an
+  **In panel** checkbox per provider in Manage providers and per-account toggles
+  to show additional accounts side-by-side.
+- Added a **Set up** action for disabled providers in Manage providers that
+  enables the provider and opens its account settings, so providers such as
+  Z.AI that are not auto-detected are easy to add.
+- Added Command Code usage tracking with browser sign-in, API-key and explicit
+  CLI-credential import accounts, five-hour and weekly quota windows, and an
+  extra-credits balance.
+- Added Synthetic subscription usage tracking with API-key managed accounts,
+  regenerating 5-hour request and weekly credit windows, and optional OpenCode
+  key prefill.
+- Added OpenRouter account credit and usage tracking with managed API keys,
+  OpenCode key prefill, and per-key usage fallback.
+- Added Codex banked-reset availability per account, deduplicated desktop alerts,
+  and explicit two-step redemption that returns to the account after success.
+- Added percent, amount, or both panel values and adjustable panel text size.
 - Added Grok subscription usage tracking with browser OAuth, explicit Grok CLI
   credential import/restore, managed accounts, and host Active matching.
 - Added Z.AI Coding Plan usage tracking with managed API keys, five-hour, weekly,
   and optional MCP windows, plus content-aware OpenCode key detection and prefill.
+- Added Moonshot/Kimi Platform API fallback for Kimi accounts. When the Kimi
+  Coding endpoint returns no usable usage data, YapCap queries
+  `https://api.moonshot.ai/v1/users/me/balance` and shows the available balance
+  (including a zero balance) as **Credits**.
+- Added a provider icon style setting: brand-colored logos where the brand has
+  colors, or monochrome logos that follow the theme's text color.
+
+### Fixed
+
+- Fixed invisible back-button text in the Kimi popup under light COSMIC themes
+  by replacing the hardcoded white color with the theme's component foreground
+  color.
+- Fixed panel and popup usage bars that were nearly invisible on themes whose
+  panel color is derived from the accent: bars are now outlined meters whose
+  fill and outline are chosen to keep at least 3:1 contrast with the surface.
+- Fixed monochrome provider logos following the desktop theme instead of the
+  panel theme, which hid them when the panel used a different light/dark mode.
+
+### Changed
+
+- The Claude weekly window is now the primary panel value.
+- Refresh every account shown in the panel instead of only the selected one.
+- Usage bars turn warning- and danger-colored at 80% and 95% used when those
+  colors stay legible on the surface.
 
 ## [0.6.0] - 2026-09-03
 

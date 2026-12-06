@@ -16,6 +16,33 @@ pub(super) struct AccountRowPosition {
     pub(super) last: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AccountPanelToggle {
+    Off,
+    On,
+    Active,
+    ProviderHidden,
+}
+
+impl AccountPanelToggle {
+    pub(super) fn resolve(
+        account_id: &str,
+        panel_ids: &[String],
+        active_id: Option<&str>,
+        provider_in_panel: bool,
+    ) -> Self {
+        if !provider_in_panel {
+            Self::ProviderHidden
+        } else if active_id == Some(account_id) {
+            Self::Active
+        } else if panel_ids.iter().any(|id| id == account_id) {
+            Self::On
+        } else {
+            Self::Off
+        }
+    }
+}
+
 fn status_badge(status: &ProviderAccountStatus, enabled: bool) -> Element<'static, Message> {
     let badge = match (status.kind, enabled) {
         (ProviderAccountStatusKind::Warning, true) => badge_warning(status.badge_text.clone()),
@@ -40,6 +67,7 @@ pub(super) fn account_settings_row(
     provider: ProviderId,
     account: &ProviderAccountFacts,
     selected_ids: &[&str],
+    panel_toggle: AccountPanelToggle,
     active_id: Option<&str>,
     enabled: bool,
     position: AccountRowPosition,
@@ -115,9 +143,12 @@ pub(super) fn account_settings_row(
     let can_delete = account.supports_action(ProviderAccountAction::Delete);
     let delete_press =
         (enabled && can_delete).then_some(Message::DeleteAccount(provider, account_id.clone()));
-    let mut actions = row![account_selected_marker(is_selected, enabled)]
-        .spacing(0)
-        .align_y(Alignment::Center);
+    let mut actions = row![
+        account_panel_toggler(provider, account_id.clone(), panel_toggle, enabled),
+        account_selected_marker(is_selected, enabled),
+    ]
+    .spacing(0)
+    .align_y(Alignment::Center);
     if can_reauthenticate {
         actions = actions.push(account_action_icon_button(
             "view-refresh-symbolic",
@@ -190,6 +221,35 @@ fn active_badge(enabled: bool) -> Element<'static, Message> {
     } else {
         badge_success_soft(fl!("badge-active"))
     }
+}
+
+fn account_panel_toggler(
+    provider: ProviderId,
+    account_id: String,
+    toggle: AccountPanelToggle,
+    enabled: bool,
+) -> Element<'static, Message> {
+    let shown = matches!(toggle, AccountPanelToggle::On | AccountPanelToggle::Active);
+    let interactive = enabled && matches!(toggle, AccountPanelToggle::On | AccountPanelToggle::Off);
+    let tooltip = match toggle {
+        AccountPanelToggle::Off | AccountPanelToggle::On => fl!("account-panel-flag-tooltip"),
+        AccountPanelToggle::Active => fl!("account-panel-active-tooltip"),
+        AccountPanelToggle::ProviderHidden => fl!("account-panel-provider-hidden-tooltip"),
+    };
+    widget::tooltip::tooltip(
+        container(
+            widget::toggler(shown)
+                .size(18)
+                .width(Length::Shrink)
+                .on_toggle_maybe(interactive.then_some(move |_| {
+                    Message::ToggleAccountPanelFlag(provider, account_id.clone())
+                })),
+        )
+        .padding([4, 6]),
+        widget::text(tooltip).size(12),
+        widget::tooltip::Position::Top,
+    )
+    .into()
 }
 
 fn account_selected_marker(selected: bool, enabled: bool) -> Element<'static, Message> {

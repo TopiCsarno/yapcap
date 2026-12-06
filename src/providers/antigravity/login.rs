@@ -148,12 +148,13 @@ async fn run_login_inner(
         verify_reauth_email_match(expected, &claims.email)?;
     }
     let client = crate::runtime::http_client();
+    let ua = super::user_agent();
     let code_assist = load_code_assist_at(
         &client,
         &load_code_assist_url(),
         IDE_TYPE,
         &tokens.access_token,
-        Some(super::USER_AGENT),
+        Some(ua.as_ref()),
     )
     .await
     .unwrap_or_else(|error| {
@@ -364,7 +365,7 @@ fn managed_account_from_stored(
         account_root: stored.account_dir.clone(),
         email: stored.metadata.email.clone(),
         sub: claims.sub.clone(),
-        last_tier_id: code_assist.tier_id.clone(),
+        last_tier_id: super::tier::effective_tier_id(code_assist),
         created_at: existing.map_or(now, |account| account.created_at),
         updated_at: now,
         last_authenticated_at: Some(now),
@@ -448,6 +449,7 @@ mod tests {
     fn sample_code_assist() -> LoadCodeAssist {
         LoadCodeAssist {
             tier_id: Some("g1-pro-tier".to_string()),
+            paid_tier_id: None,
             cloudaicompanion_project: None,
         }
     }

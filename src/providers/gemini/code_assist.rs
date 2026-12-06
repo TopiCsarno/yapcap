@@ -16,6 +16,7 @@ pub const GEN_LANG_CLIENT_PROJECT_PREFIX: &str = "gen-lang-client";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LoadCodeAssist {
     pub tier_id: Option<String>,
+    pub paid_tier_id: Option<String>,
     pub cloudaicompanion_project: Option<String>,
 }
 
@@ -31,6 +32,8 @@ struct RawTier {
 struct RawLoadCodeAssist {
     #[serde(default, rename = "currentTier")]
     current_tier: Option<RawTier>,
+    #[serde(default, rename = "paidTier")]
+    paid_tier: Option<RawTier>,
     #[serde(default, rename = "cloudaicompanionProject")]
     cloudaicompanion_project: Option<String>,
 }
@@ -42,6 +45,11 @@ pub fn parse_load_code_assist(raw: &str) -> Result<LoadCodeAssist, String> {
         .current_tier
         .as_ref()
         .and_then(|tier| tier.id.clone());
+    let paid_tier_id = parsed
+        .paid_tier
+        .and_then(|tier| tier.id)
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty());
     let cloudaicompanion_project = parsed
         .cloudaicompanion_project
         .filter(|value| !value.trim().is_empty())
@@ -54,6 +62,7 @@ pub fn parse_load_code_assist(raw: &str) -> Result<LoadCodeAssist, String> {
         });
     Ok(LoadCodeAssist {
         tier_id,
+        paid_tier_id,
         cloudaicompanion_project,
     })
 }
@@ -345,5 +354,30 @@ mod tests {
         let parsed = parse_load_code_assist(raw).expect("parsed");
         assert_eq!(parsed.tier_id.as_deref(), Some("standard-tier"));
         assert_eq!(parsed.cloudaicompanion_project.as_deref(), Some("proj-1"));
+    }
+
+    #[test]
+    fn gemini_tier_id_ignores_paid_tier() {
+        let raw = r#"{"currentTier":{"id":"standard-tier"},"paidTier":{"id":"g1-pro-tier"}}"#;
+        let parsed = parse_load_code_assist(raw).expect("parsed");
+        assert_eq!(parsed.tier_id.as_deref(), Some("standard-tier"));
+        assert_eq!(parsed.paid_tier_id.as_deref(), Some("g1-pro-tier"));
+    }
+
+    #[test]
+    fn paid_tier_id_is_trimmed_and_blank_is_none() {
+        let padded = parse_load_code_assist(r#"{"paidTier":{"id":" g1-pro-tier "}}"#).unwrap();
+        assert_eq!(padded.paid_tier_id.as_deref(), Some("g1-pro-tier"));
+        let blank = parse_load_code_assist(r#"{"paidTier":{"id":"  "}}"#).unwrap();
+        assert!(blank.paid_tier_id.is_none());
+        let null = parse_load_code_assist(r#"{"paidTier":null}"#).unwrap();
+        assert!(null.paid_tier_id.is_none());
+    }
+
+    #[test]
+    fn paid_tier_does_not_supply_project() {
+        let raw = r#"{"paidTier":{"id":"g1-pro-tier","cloudaicompanion_project":"proj-paid"}}"#;
+        let parsed = parse_load_code_assist(raw).unwrap();
+        assert!(parsed.cloudaicompanion_project.is_none());
     }
 }

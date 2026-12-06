@@ -106,6 +106,27 @@ pub fn try_acquire(lock_path: PathBuf) -> io::Result<RefreshOwnerAttempt> {
     }
 }
 
+#[derive(Debug)]
+pub struct ConfigWriteLock {
+    file: File,
+}
+
+impl Drop for ConfigWriteLock {
+    fn drop(&mut self) {
+        let _ = unlock(&self.file);
+    }
+}
+
+pub fn lock_config_writes(paths: &AppPaths) -> io::Result<ConfigWriteLock> {
+    lock_config_writes_at(&paths.state_dir.join("config-write.lock"))
+}
+
+fn lock_config_writes_at(path: &Path) -> io::Result<ConfigWriteLock> {
+    let file = open_lock_file(path)?;
+    lock_blocking(&file)?;
+    Ok(ConfigWriteLock { file })
+}
+
 fn process_id() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -262,6 +283,24 @@ mod tests {
         handle.join().unwrap();
 
         assert!(acquired_path.ends_with("refresh-owner.lock"));
+    }
+
+    #[test]
+    fn config_write_lock_blocks_until_holder_drops() {
+        let path = temp_lock_path();
+        let holder = lock_config_writes_at(&path).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let waiting_path = path.clone();
+
+        let handle = std::thread::spawn(move || {
+            let _lock = lock_config_writes_at(&waiting_path).unwrap();
+            tx.send(()).unwrap();
+        });
+
+        assert!(rx.recv_timeout(Duration::from_millis(100)).is_err());
+        drop(holder);
+        rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        handle.join().unwrap();
     }
 
     #[test]

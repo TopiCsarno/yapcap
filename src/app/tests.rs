@@ -1,8 +1,8 @@
 use super::applet::{
-    AppletBarLayout, applet_bar_layout, applet_bar_width, applet_button_size,
-    applet_fallback_button_size, applet_percent_cell_alignment, applet_percent_cell_width,
-    applet_percent_text, panel_button_size, panel_fallback_active, select_provider,
-    selected_provider_bar_layout,
+    APPLET_DEFAULT_FONT_SIZE, AppletBarLayout, PanelDisplayOptions, applet_bar_layout,
+    applet_bar_width, applet_button_size, applet_fallback_button_size,
+    applet_percent_cell_alignment, applet_percent_cell_width, applet_percent_text,
+    panel_button_size, panel_cells, select_provider,
 };
 use super::popup_view::{
     account_page_next, account_page_previous, clamp_account_page, pager_account_label,
@@ -10,15 +10,15 @@ use super::popup_view::{
 };
 use super::refresh::should_refresh_account_statuses;
 use super::{
-    APPLET_ICON_GAP, AppModel, AppState, Config, LaunchMode, Message, PanelIconStyle, PopupRoute,
-    ProviderId, UsageAmountFormat, automatic_refresh_poll_interval, format_retry_delay,
-    popup_size_limits, update_retry_delay,
+    APPLET_ICON_GAP, AppModel, AppState, Config, LaunchMode, Message, PanelIconStyle,
+    PanelValueDisplay, PopupRoute, ProviderId, UsageAmountFormat, automatic_refresh_poll_interval,
+    format_retry_delay, popup_size_limits, update_retry_delay,
 };
 use crate::account_storage::{NewProviderAccount, ProviderAccountStorage, ProviderAccountTokens};
 use crate::config::{
     ManagedClaudeAccountConfig, ManagedCodexAccountConfig, ManagedCopilotAccountConfig,
     ManagedCursorAccountConfig, ManagedGeminiAccountConfig, ManagedKimiAccountConfig,
-    ManagedMinimaxAccountConfig, ManagedZaiAccountConfig,
+    ManagedMinimaxAccountConfig, ManagedOpenRouterAccountConfig, ManagedZaiAccountConfig,
 };
 use crate::model::{
     AccountSelectionStatus, ProviderAccountRuntimeState, ProviderIdentity, ProviderRuntimeState,
@@ -31,8 +31,13 @@ use crate::shared_state::{
 };
 use crate::updates::UpdateStatus;
 use chrono::Utc;
+use cosmic::cosmic_config::CosmicConfigEntry as _;
 use std::path::PathBuf;
 use std::time::Duration;
+
+mod panel_cells;
+mod refresh_batches;
+mod value_display;
 
 #[test]
 fn update_retry_delay_backs_off_to_cap() {
@@ -61,13 +66,19 @@ fn popup_size_limits_allow_tall_account_details() {
 
 #[test]
 fn owner_tick_runs_automatic_refresh() {
+    let _env = crate::test_support::test_env();
     let owner = refresh_owner("owner-tick");
     let mut app = test_app(Some(owner));
-    ready_selected_provider(&mut app.state, ProviderId::Codex);
+    ready_configured_copilot_provider(&mut app);
 
     let _task = app.handle_message(Message::Tick);
 
-    assert!(app.state.provider(ProviderId::Codex).unwrap().is_refreshing);
+    assert!(
+        app.state
+            .provider(ProviderId::Copilot)
+            .unwrap()
+            .is_refreshing
+    );
 }
 
 #[test]
@@ -184,17 +195,23 @@ fn refresh_now_excludes_disabled_providers_from_requests() {
 
 #[test]
 fn owner_observing_shared_control_runs_requested_refresh() {
+    let _env = crate::test_support::test_env();
     let owner = refresh_owner("owner-request");
     let mut app = test_app(Some(owner));
-    ready_selected_provider(&mut app.state, ProviderId::Codex);
+    ready_configured_copilot_provider(&mut app);
 
     let task = app.handle_message(Message::UpdateSharedControl(
-        Box::new(control_request(ProviderId::Codex)),
+        Box::new(control_request(ProviderId::Copilot)),
         vec!["requests"],
     ));
 
     assert!(task.units() > 0);
-    assert!(app.state.provider(ProviderId::Codex).unwrap().is_refreshing);
+    assert!(
+        app.state
+            .provider(ProviderId::Copilot)
+            .unwrap()
+            .is_refreshing
+    );
 }
 
 #[test]
@@ -297,18 +314,6 @@ fn shared_control_metadata_notification_does_not_apply_partial_document() {
 }
 
 #[test]
-fn shared_refresh_evaluation_lists_unique_requesters() {
-    let mut control = SharedControlState::default();
-    control.upsert_request(refresh_request(ProviderId::Codex, "process-a"));
-    control.upsert_request(refresh_request(ProviderId::Claude, "process-b"));
-    control.upsert_request(refresh_request(ProviderId::Cursor, "process-a"));
-
-    let evaluation = super::SharedRefreshEvaluationLog::from_requests(&control);
-
-    assert_eq!(evaluation.requesters(), "process-a,process-b");
-}
-
-#[test]
 fn shared_runtime_metadata_notification_does_not_apply_partial_document() {
     let mut app = test_app(None);
     let initial_state = app.state.clone();
@@ -349,45 +354,17 @@ fn owner_refresh_now_processes_new_shared_control_snapshot() {
     let _guard = crate::test_support::env_lock();
     let owner = refresh_owner("owner-refresh-now-new-control");
     let mut app = test_app(Some(owner));
-    ready_selected_provider(&mut app.state, ProviderId::Cursor);
+    ready_configured_copilot_provider(&mut app);
 
     let task = app.handle_message(Message::RefreshNow);
 
     assert!(task.units() > 0);
     assert!(
         app.state
-            .provider(ProviderId::Cursor)
+            .provider(ProviderId::Copilot)
             .unwrap()
             .is_refreshing
     );
-}
-
-#[test]
-fn provider_refresh_completion_consumes_shared_control_request() {
-    let owner = refresh_owner("owner-consume-request");
-    let mut app = test_app(Some(owner));
-    app.shared_control = control_request(ProviderId::Codex);
-    let provider = ProviderRuntimeState {
-        provider: ProviderId::Codex,
-        enabled: true,
-        selected_account_ids: vec!["default".to_string()],
-        active_account_id: Some("default".to_string()),
-        system_active_account_id: None,
-        account_status: AccountSelectionStatus::Ready,
-        is_refreshing: false,
-        refresh_started_at: None,
-        legacy_display_snapshot: None,
-        error: None,
-    };
-
-    let _task = app.handle_message(Message::ProviderRefreshed(Box::new(
-        crate::runtime::ProviderRefreshResult {
-            provider,
-            accounts: Vec::new(),
-        },
-    )));
-
-    assert!(app.shared_control.requests.is_empty());
 }
 
 #[test]
@@ -446,6 +423,8 @@ fn global_settings_messages_preserve_each_configuration_control() {
         crate::config::ResetTimeFormat::Absolute,
     ));
     let _task = app.handle_message(Message::SetUsageAmountFormat(UsageAmountFormat::Left));
+    let _task = app.handle_message(Message::SetPanelValueDisplay(PanelValueDisplay::Both));
+    let _task = app.handle_message(Message::SetPanelFontSize(20));
 
     assert_eq!(app.config.refresh_interval_seconds, 900);
     assert_eq!(app.config.panel_icon_style, PanelIconStyle::PercentOnly);
@@ -454,6 +433,10 @@ fn global_settings_messages_preserve_each_configuration_control() {
         crate::config::ResetTimeFormat::Absolute
     );
     assert_eq!(app.config.usage_amount_format, UsageAmountFormat::Left);
+    assert_eq!(app.config.panel_value_display, PanelValueDisplay::Both);
+    assert_eq!(app.config.panel_font_size, 20);
+
+    let _rendered = super::popup_view::settings::general_settings_view(&app.config);
 }
 
 #[test]
@@ -512,13 +495,88 @@ fn partial_config_update_preserves_locally_written_account() {
         ..Config::default()
     };
 
-    app.on_config_update(partial_watcher_config, &["selected_codex_account_ids"]);
+    let _ = app.on_config_update(partial_watcher_config, &["selected_codex_account_ids"]);
 
     assert_eq!(app.config.codex_managed_accounts.len(), 1);
 }
 
 #[test]
-fn selecting_stale_enabled_provider_writes_provider_selected_request() {
+fn write_config_preserves_accounts_written_by_another_process() {
+    let _env = crate::test_support::test_env();
+    let mut app = test_app(None);
+
+    let ctx = crate::config::cosmic_config_context(crate::config::APP_ID, Config::VERSION).unwrap();
+    let other_process = Config {
+        codex_managed_accounts: vec![codex_account("codex-a")],
+        selected_codex_account_ids: vec!["codex-a".to_string()],
+        ..Config::default()
+    };
+    crate::config::write_changed_config_entries(&ctx, &Config::default(), &other_process).unwrap();
+
+    let persisted = app.write_config(|config| {
+        config.codex_managed_accounts.push(codex_account("codex-b"));
+    });
+
+    assert!(persisted);
+    assert!(
+        app.config
+            .codex_managed_accounts
+            .iter()
+            .any(|account| account.id == "codex-a")
+    );
+    assert!(
+        app.config
+            .codex_managed_accounts
+            .iter()
+            .any(|account| account.id == "codex-b")
+    );
+    assert_eq!(app.config.selected_codex_account_ids, vec!["codex-a"]);
+    let reloaded = crate::config::load_fresh_config(crate::config::APP_ID).unwrap();
+    assert!(
+        reloaded
+            .codex_managed_accounts
+            .iter()
+            .any(|account| account.id == "codex-a")
+    );
+    assert!(
+        reloaded
+            .codex_managed_accounts
+            .iter()
+            .any(|account| account.id == "codex-b")
+    );
+    assert_eq!(reloaded.selected_codex_account_ids, vec!["codex-a"]);
+}
+
+#[test]
+fn write_config_falls_back_to_in_memory_config_when_fresh_load_fails() {
+    use cosmic::cosmic_config::ConfigSet;
+
+    let _env = crate::test_support::test_env();
+    let mut app = test_app(None);
+    app.config.codex_managed_accounts = vec![codex_account("codex-a")];
+    let ctx = crate::config::cosmic_config_context(crate::config::APP_ID, Config::VERSION).unwrap();
+    ctx.set("codex_managed_accounts", 7_u32).unwrap();
+    assert!(crate::config::load_fresh_config(crate::config::APP_ID).is_none());
+
+    let persisted = app.write_config(|config| {
+        config.codex_managed_accounts.push(codex_account("codex-b"));
+    });
+
+    assert!(persisted);
+    let ids = |config: &Config| {
+        config
+            .codex_managed_accounts
+            .iter()
+            .map(|account| account.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&app.config), vec!["codex-a", "codex-b"]);
+    let reloaded = crate::config::load_fresh_config(crate::config::APP_ID).unwrap();
+    assert_eq!(ids(&reloaded), vec!["codex-a", "codex-b"]);
+}
+
+#[test]
+fn selecting_stale_enabled_provider_without_configured_account_consumes_request() {
     let _env = crate::test_support::test_env();
     let mut app = test_app(None);
     ready_selected_provider(&mut app.state, ProviderId::Claude);
@@ -529,10 +587,7 @@ fn selecting_stale_enabled_provider_writes_provider_selected_request() {
     assert_eq!(task.units(), 0);
     assert_eq!(app.config.selected_provider, ProviderId::Claude);
     assert_eq!(app.selected_provider, ProviderId::Claude);
-    assert_eq!(app.shared_control.requests.len(), 1);
-    let request = &app.shared_control.requests[0];
-    assert_eq!(request.provider, ProviderId::Claude);
-    assert_eq!(request.reason, RefreshRequestReason::ProviderSelected);
+    assert!(app.shared_control.requests.is_empty());
 }
 
 #[test]
@@ -571,6 +626,7 @@ fn non_owner_account_selection_requests_owner_refresh_without_running_it() {
     let _env = crate::test_support::test_env();
     let mut app = test_app(None);
     app.config.copilot_managed_accounts = vec![copilot_account("copilot-1", "octocat")];
+    persist_config(&mut app);
     runtime_reconcile_provider(&app.config, &mut app.state, ProviderId::Copilot);
 
     let task = app.handle_message(Message::ToggleAccountSelection(
@@ -598,9 +654,11 @@ fn non_owner_account_selection_requests_owner_refresh_without_running_it() {
 
 #[test]
 fn owner_account_selection_runs_requested_refresh() {
+    let _env = crate::test_support::test_env();
     let owner = refresh_owner("owner-account-selection");
     let mut app = test_app(Some(owner));
     app.config.copilot_managed_accounts = vec![copilot_account("copilot-1", "octocat")];
+    persist_config(&mut app);
     runtime_reconcile_provider(&app.config, &mut app.state, ProviderId::Copilot);
 
     let task = app.handle_message(Message::ToggleAccountSelection(
@@ -631,6 +689,184 @@ fn cursor_reauthentication_starts_local_rescan() {
 
     assert!(task.units() > 0);
     assert!(matches!(app.cursor_scan, CursorScanState::Scanning));
+}
+
+#[test]
+fn panel_flag_message_changes_only_flags_and_resyncs_bounds() {
+    let _env = crate::test_support::test_env();
+    let mut app = test_app(None);
+    ready_two_copilot_accounts(&mut app);
+    let original_config = app.config.clone();
+    let original_state = app.state.clone();
+
+    let task = app.handle_message(Message::ToggleAccountPanelFlag(
+        ProviderId::Copilot,
+        "b".to_string(),
+    ));
+
+    let mut flagged_config = original_config.clone();
+    flagged_config.panel_copilot_account_ids = vec!["b".to_string()];
+    assert_eq!(app.config, flagged_config);
+    assert_eq!(app.state, original_state);
+    assert_eq!(task.units(), 0);
+    let (width, height) = panel_button_size(&app.core, &app.state, &app.config);
+    assert_eq!(
+        app.core.applet.suggested_bounds,
+        Some(cosmic::iced::Size::new(width, height))
+    );
+    assert_eq!(app.shared_control.requests.len(), 1);
+    assert_eq!(app.shared_control.requests[0].provider, ProviderId::Copilot);
+    assert_eq!(
+        app.shared_control.requests[0].reason,
+        RefreshRequestReason::AccountAction
+    );
+    let requested = app.shared_control.clone();
+    app.core.applet.suggested_bounds = None;
+
+    let task = app.handle_message(Message::ToggleAccountPanelFlag(
+        ProviderId::Copilot,
+        "b".to_string(),
+    ));
+
+    assert_eq!(app.config, original_config);
+    assert_eq!(app.state, original_state);
+    assert_eq!(task.units(), 0);
+    assert_eq!(app.shared_control, requested);
+    let (width, height) = panel_button_size(&app.core, &app.state, &app.config);
+    assert_ne!((width, height), applet_fallback_button_size(&app.core));
+    assert_eq!(
+        app.core.applet.suggested_bounds,
+        Some(cosmic::iced::Size::new(width, height))
+    );
+}
+
+#[test]
+fn panel_flag_message_requests_batch_safe_owner_refresh() {
+    let _env = crate::test_support::test_env();
+    let owner = refresh_owner("panel-flag-owner");
+    let mut app = test_app(Some(owner));
+    ready_two_copilot_accounts(&mut app);
+
+    let task = app.handle_message(Message::ToggleAccountPanelFlag(
+        ProviderId::Copilot,
+        "b".to_string(),
+    ));
+
+    assert!(task.units() > 0);
+    assert_eq!(app.config.panel_copilot_account_ids, ["b"]);
+    assert_eq!(app.config.selected_copilot_account_ids, ["a"]);
+    assert_eq!(
+        app.state
+            .provider(ProviderId::Copilot)
+            .unwrap()
+            .selected_account_ids,
+        ["a"]
+    );
+    assert!(
+        app.state
+            .provider(ProviderId::Copilot)
+            .unwrap()
+            .is_refreshing
+    );
+    assert_eq!(app.refresh_batches.len(), 1);
+    assert_eq!(app.refresh_batches[0].pending_account_ids, ["a", "b"]);
+    let requested = app.shared_control.clone();
+
+    let task = app.handle_message(Message::ToggleAccountPanelFlag(
+        ProviderId::Copilot,
+        "b".to_string(),
+    ));
+
+    assert_eq!(task.units(), 0);
+    assert!(app.config.panel_copilot_account_ids.is_empty());
+    assert_eq!(app.shared_control, requested);
+    assert_eq!(app.refresh_batches[0].pending_account_ids, ["a", "b"]);
+}
+
+#[test]
+fn panel_flag_message_preserves_demo_radio_selection() {
+    let mut env = crate::test_support::test_env();
+    env.set("YAPCAP_DEMO", "1");
+    let mut app = test_app(None);
+    crate::demo_env::apply_config(&mut app.config);
+    crate::demo_env::apply(&app.config, &mut app.state);
+    let selected_ids = app.config.selected_codex_account_ids.clone();
+    let state = app.state.clone();
+    let mut expected_flags = app.config.panel_codex_account_ids.clone();
+    expected_flags.push("yapcap-demo:codex-free".to_string());
+
+    let _ = app.handle_message(Message::ToggleAccountPanelFlag(
+        ProviderId::Codex,
+        "yapcap-demo:codex-free".to_string(),
+    ));
+
+    assert_eq!(app.config.panel_codex_account_ids, expected_flags);
+    assert_eq!(app.config.selected_codex_account_ids, selected_ids);
+    assert_eq!(app.state, state);
+}
+
+#[test]
+fn panel_flag_message_does_not_select_when_non_owner_selection_is_empty() {
+    let _env = crate::test_support::test_env();
+    let mut app = test_app(None);
+    ready_two_copilot_accounts(&mut app);
+    app.config.selected_copilot_account_ids.clear();
+    persist_config(&mut app);
+    app.state
+        .provider_mut(ProviderId::Copilot)
+        .unwrap()
+        .selected_account_ids
+        .clear();
+
+    let _ = app.handle_message(Message::ToggleAccountPanelFlag(
+        ProviderId::Copilot,
+        "b".to_string(),
+    ));
+
+    assert_eq!(app.config.panel_copilot_account_ids, ["b"]);
+    assert!(app.config.selected_copilot_account_ids.is_empty());
+    assert!(
+        app.state
+            .provider(ProviderId::Copilot)
+            .unwrap()
+            .selected_account_ids
+            .is_empty()
+    );
+    assert_eq!(
+        app.shared_control.requests[0].reason,
+        RefreshRequestReason::AccountAction
+    );
+}
+
+#[test]
+fn panel_flag_disable_clears_flags_and_reenable_does_not_restore_them() {
+    let _env = crate::test_support::test_env();
+    let mut app = test_app(None);
+    ready_two_copilot_accounts(&mut app);
+    app.config.panel_copilot_account_ids = vec!["a".to_string(), "b".to_string()];
+    app.config.panel_codex_account_ids = vec!["codex-1".to_string()];
+    persist_config(&mut app);
+
+    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Copilot, false));
+
+    assert!(app.config.panel_copilot_account_ids.is_empty());
+    assert_eq!(app.config.panel_codex_account_ids, ["codex-1"]);
+    assert!(!app.state.provider(ProviderId::Copilot).unwrap().enabled);
+    let disabled_config = app.config.clone();
+    let task = app.handle_message(Message::ToggleAccountPanelFlag(
+        ProviderId::Copilot,
+        "b".to_string(),
+    ));
+    assert_eq!(task.units(), 0);
+    assert_eq!(app.config, disabled_config);
+    assert!(app.shared_control.requests.is_empty());
+
+    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Copilot, true));
+
+    assert!(app.state.provider(ProviderId::Copilot).unwrap().enabled);
+    assert!(app.config.panel_copilot_account_ids.is_empty());
+    assert_eq!(app.config.panel_codex_account_ids, ["codex-1"]);
+    assert_eq!(app.config.selected_copilot_account_ids, ["a"]);
 }
 
 #[test]
@@ -721,6 +957,14 @@ fn select_provider_falls_back_when_current_disabled() {
     assert_ne!(selected, ProviderId::Codex);
 }
 
+fn percent_options(style: PanelIconStyle) -> PanelDisplayOptions {
+    PanelDisplayOptions {
+        style,
+        value_display: PanelValueDisplay::Percent,
+        font_size: APPLET_DEFAULT_FONT_SIZE,
+    }
+}
+
 #[test]
 fn applet_button_size_uses_panel_icon_style() {
     let core = cosmic::Core::default();
@@ -735,11 +979,38 @@ fn applet_button_size_uses_panel_icon_style() {
     let logo_width = f32::from(compact_px.saturating_sub(8).max(11));
     let bar_width = applet_bar_width(suggested_w, suggested_h);
     let padding_width = f32::from(2 * horizontal_padding);
-    let (logo_bars_width, height) = applet_button_size(&core, PanelIconStyle::LogoAndBars);
-    let (bars_only_width, bars_only_height) = applet_button_size(&core, PanelIconStyle::BarsOnly);
-    let (percent_width, percent_height) = applet_button_size(&core, PanelIconStyle::LogoAndPercent);
-    let (percent_only_width, percent_only_height) =
-        applet_button_size(&core, PanelIconStyle::PercentOnly);
+    let (logo_bars_width, height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::LogoAndBars,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
+    let (bars_only_width, bars_only_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::BarsOnly,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
+    let (percent_width, percent_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::LogoAndPercent,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
+    let (percent_only_width, percent_only_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::PercentOnly,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
 
     assert_eq!(bars_only_width, bar_width + padding_width);
     let cell_100 = applet_percent_cell_width();
@@ -755,77 +1026,6 @@ fn applet_button_size_uses_panel_icon_style() {
     assert_eq!(height, bars_only_height);
     assert_eq!(height, percent_height);
     assert_eq!(height, percent_only_height);
-}
-
-#[test]
-fn panel_button_size_stays_fixed_with_multiple_stored_accounts() {
-    let core = cosmic::Core::default();
-    let mut one_account = AppState::empty();
-    one_account.upsert_account(ProviderAccountRuntimeState::empty(
-        ProviderId::Codex,
-        "codex-1",
-        "Codex 1",
-    ));
-    let mut two_accounts = one_account.clone();
-    two_accounts.upsert_account(ProviderAccountRuntimeState::empty(
-        ProviderId::Codex,
-        "codex-2",
-        "Codex 2",
-    ));
-
-    for style in [
-        PanelIconStyle::LogoAndBars,
-        PanelIconStyle::BarsOnly,
-        PanelIconStyle::LogoAndPercent,
-        PanelIconStyle::PercentOnly,
-    ] {
-        assert_eq!(
-            panel_button_size(&core, &one_account, style),
-            panel_button_size(&core, &two_accounts, style)
-        );
-    }
-}
-
-#[test]
-fn panel_fallback_is_active_when_no_provider_has_accounts() {
-    let state = AppState::empty();
-
-    assert!(panel_fallback_active(&state));
-}
-
-#[test]
-fn panel_fallback_clears_when_an_enabled_provider_has_an_account() {
-    let mut state = AppState::empty();
-    state.upsert_account(ProviderAccountRuntimeState::empty(
-        ProviderId::Codex,
-        "codex-1",
-        "Codex",
-    ));
-
-    assert!(!panel_fallback_active(&state));
-}
-
-#[test]
-fn panel_fallback_stays_active_when_only_disabled_providers_have_accounts() {
-    let mut state = AppState::empty();
-    state.upsert_provider(ProviderRuntimeState::disabled(ProviderId::Codex));
-    state.upsert_account(ProviderAccountRuntimeState::empty(
-        ProviderId::Codex,
-        "codex-1",
-        "Codex",
-    ));
-
-    assert!(panel_fallback_active(&state));
-}
-
-#[test]
-fn panel_fallback_stays_active_when_all_providers_are_disabled() {
-    let mut state = AppState::empty();
-    for provider in &mut state.providers {
-        provider.enabled = false;
-    }
-
-    assert!(panel_fallback_active(&state));
 }
 
 #[test]
@@ -847,7 +1047,14 @@ fn applet_fallback_button_size_is_icon_only() {
         f32::from(icon_px) + f32::from(2 * horizontal_padding)
     );
     assert_eq!(height, f32::from(suggested_h + 2 * vertical_padding));
-    let (bars_width, bars_height) = applet_button_size(&core, PanelIconStyle::LogoAndBars);
+    let (bars_width, bars_height) = applet_button_size(
+        &core,
+        PanelDisplayOptions {
+            style: PanelIconStyle::LogoAndBars,
+            value_display: PanelValueDisplay::Percent,
+            font_size: APPLET_DEFAULT_FONT_SIZE,
+        },
+    );
     assert!(width < bars_width);
     assert_eq!(height, bars_height);
 }
@@ -871,6 +1078,7 @@ fn account_pager_uses_a_fallback_label() {
 
 #[test]
 fn account_pager_selects_the_next_account() {
+    let _env = crate::test_support::test_env();
     let mut app = test_app(None);
     app.selected_provider = ProviderId::Copilot;
     app.config.copilot_managed_accounts = vec![
@@ -878,6 +1086,7 @@ fn account_pager_selects_the_next_account() {
         copilot_account("copilot-2", "second"),
     ];
     app.config.selected_copilot_account_ids = vec!["copilot-1".to_string()];
+    persist_config(&mut app);
     runtime_reconcile_provider(&app.config, &mut app.state, ProviderId::Copilot);
     app.state.provider_accounts[1].snapshot = Some(UsageSnapshot {
         provider: ProviderId::Copilot,
@@ -922,6 +1131,7 @@ fn provider_switch_restores_the_selected_account_page() {
         copilot_account("copilot-1", "first"),
         copilot_account("copilot-2", "second"),
     ];
+    persist_config(&mut app);
     runtime_reconcile_provider(&app.config, &mut app.state, ProviderId::Copilot);
     let _ = app.page_provider_account(super::PagerDirection::Next);
 
@@ -983,54 +1193,6 @@ fn applet_percent_text_uses_one_decimal_through_100_percent() {
 }
 
 #[test]
-fn selected_provider_bar_layout_uses_first_panel_window() {
-    let mut state = AppState::empty();
-    let mut account = ProviderAccountRuntimeState::empty(ProviderId::Codex, "codex-1", "Codex");
-    account.snapshot = Some(UsageSnapshot {
-        provider: ProviderId::Codex,
-        source: "test".to_string(),
-        updated_at: Utc::now(),
-        headline: UsageHeadline(0),
-        windows: vec![
-            UsageWindow {
-                label: "Session".to_string(),
-                used_percent: 86.5,
-                reset_at: None,
-                window_seconds: None,
-                reset_description: None,
-                group: None,
-            },
-            UsageWindow {
-                label: "Weekly".to_string(),
-                used_percent: 42.0,
-                reset_at: None,
-                window_seconds: None,
-                reset_description: None,
-                group: None,
-            },
-        ],
-        provider_cost: None,
-        extra_usage: None,
-        identity: ProviderIdentity::default(),
-    });
-
-    state
-        .provider_mut(ProviderId::Codex)
-        .unwrap()
-        .selected_account_ids = vec!["codex-1".to_string()];
-    state.upsert_account(account);
-
-    let percents_used =
-        selected_provider_bar_layout(&state, ProviderId::Codex, UsageAmountFormat::Used);
-    assert_eq!(percents_used.primary, 86.5);
-    assert_eq!(percents_used.secondary, Some(42.0));
-
-    let percents_left =
-        selected_provider_bar_layout(&state, ProviderId::Codex, UsageAmountFormat::Left);
-    assert_eq!(percents_left.primary, 13.5);
-}
-
-#[test]
 fn applet_bar_layout_preserves_single_bar_shape() {
     let snapshot = UsageSnapshot {
         provider: ProviderId::Copilot,
@@ -1060,51 +1222,38 @@ fn applet_bar_layout_preserves_single_bar_shape() {
 }
 
 #[test]
-fn selected_provider_bar_layout_uses_only_the_active_account() {
-    let state = state_with_account_percents(&[30.0, 90.0]);
+fn toggle_pinned_quota_group_persists_and_unpins_on_second_toggle() {
+    let mut app = test_app(None);
+    assert_eq!(app.config.pinned_quota_group(ProviderId::Antigravity), None);
 
-    let layout = selected_provider_bar_layout(&state, ProviderId::Codex, UsageAmountFormat::Used);
+    let _ = app.handle_message(Message::TogglePinnedQuotaGroup(
+        ProviderId::Antigravity,
+        "Gemini Models".to_string(),
+    ));
+    assert_eq!(
+        app.config.pinned_quota_group(ProviderId::Antigravity),
+        Some("Gemini Models")
+    );
 
-    assert_eq!(layout.primary, 30.0);
+    let _ = app.handle_message(Message::TogglePinnedQuotaGroup(
+        ProviderId::Antigravity,
+        "Claude and GPT models".to_string(),
+    ));
+    assert_eq!(
+        app.config.pinned_quota_group(ProviderId::Antigravity),
+        Some("Claude and GPT models")
+    );
+
+    let _ = app.handle_message(Message::TogglePinnedQuotaGroup(
+        ProviderId::Antigravity,
+        "Claude and GPT models".to_string(),
+    ));
+    assert_eq!(app.config.pinned_quota_group(ProviderId::Antigravity), None);
 }
 
-fn state_with_account_percents(percents: &[f32]) -> AppState {
-    let mut state = AppState::empty();
-    let selected_account_ids = percents
-        .iter()
-        .enumerate()
-        .map(|(i, _)| format!("codex-{i}"))
-        .collect::<Vec<_>>();
-    state
-        .provider_mut(ProviderId::Codex)
-        .unwrap()
-        .selected_account_ids = selected_account_ids;
-
-    for (i, percent) in percents.iter().enumerate() {
-        let id = format!("codex-{i}");
-        let mut account =
-            ProviderAccountRuntimeState::empty(ProviderId::Codex, id.clone(), "Codex");
-        account.snapshot = Some(UsageSnapshot {
-            provider: ProviderId::Codex,
-            source: "test".to_string(),
-            updated_at: Utc::now(),
-            headline: UsageHeadline(0),
-            windows: vec![UsageWindow {
-                label: "Session".to_string(),
-                used_percent: *percent,
-                reset_at: None,
-                window_seconds: None,
-                reset_description: None,
-                group: None,
-            }],
-            provider_cost: None,
-            extra_usage: None,
-            identity: ProviderIdentity::default(),
-        });
-        state.upsert_account(account);
-    }
-
-    state
+pub(super) fn persist_config(app: &mut AppModel) {
+    let config = app.config.clone();
+    app.write_config(|new_config| *new_config = config);
 }
 
 pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
@@ -1130,6 +1279,9 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
             lock_path,
         },
         refresh_owner,
+        refresh_batches: Vec::new(),
+        next_refresh_batch_token: 1,
+        codex_reset: None,
         codex_login: None,
         codex_login_handle: None,
         claude_login: None,
@@ -1143,7 +1295,11 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
         minimax_login: None,
         minimax_login_handle: None,
         kimi_login: None,
+        synthetic_login: None,
+        synthetic_login_handle: None,
         kimi_login_handle: None,
+        openrouter_login: None,
+        openrouter_login_handle: None,
         antigravity_login: None,
         antigravity_login_handle: None,
         opencode_go_login: None,
@@ -1152,6 +1308,8 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
         grok_login_handle: None,
         zai_login: None,
         zai_login_handle: None,
+        command_code_login: None,
+        command_code_login_handle: None,
     }
 }
 
@@ -1167,6 +1325,23 @@ fn ready_selected_provider(state: &mut AppState, provider: ProviderId) {
     let entry = state.provider_mut(provider).unwrap();
     entry.account_status = AccountSelectionStatus::Ready;
     entry.selected_account_ids = vec!["default".to_string()];
+}
+
+fn ready_configured_copilot_provider(app: &mut AppModel) {
+    app.config.copilot_enablement = crate::config::ProviderEnablement::Enabled;
+    app.config.copilot_managed_accounts = vec![copilot_account("default", "octocat")];
+    app.config.selected_copilot_account_ids = vec!["default".to_string()];
+    persist_config(app);
+    runtime_reconcile_provider(&app.config, &mut app.state, ProviderId::Copilot);
+}
+
+fn ready_two_copilot_accounts(app: &mut AppModel) {
+    app.config.copilot_enablement = crate::config::ProviderEnablement::Enabled;
+    app.config.copilot_managed_accounts =
+        vec![copilot_account("a", "a"), copilot_account("b", "b")];
+    app.config.selected_copilot_account_ids = vec!["a".to_string()];
+    persist_config(app);
+    runtime_reconcile_provider(&app.config, &mut app.state, ProviderId::Copilot);
 }
 
 fn selected_account_without_usage(state: &mut AppState, provider: ProviderId) {
@@ -1196,6 +1371,7 @@ fn refresh_request(provider: ProviderId, process_id: &str) -> ProviderRefreshReq
         reason: RefreshRequestReason::User,
         requested_at: Utc::now(),
         requesting_process_id: process_id.to_string(),
+        reauthenticated_account_ids: Vec::new(),
     }
 }
 
@@ -1290,11 +1466,33 @@ fn kimi_account(id: &str) -> ManagedKimiAccountConfig {
     }
 }
 
+fn openrouter_account(id: &str) -> ManagedOpenRouterAccountConfig {
+    ManagedOpenRouterAccountConfig {
+        id: id.to_string(),
+        label: id.to_string(),
+        api_key_source: "env:OPENROUTER_API_KEY".to_string(),
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+        last_authenticated_at: None,
+    }
+}
+
 fn zai_account(id: &str) -> ManagedZaiAccountConfig {
     ManagedZaiAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
         api_key_source: "env:ZAI_API_KEY".to_string(),
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+        last_authenticated_at: None,
+    }
+}
+
+fn synthetic_account(id: &str) -> crate::config::ManagedSyntheticAccountConfig {
+    crate::config::ManagedSyntheticAccountConfig {
+        id: id.to_string(),
+        label: id.to_string(),
+        api_key_source: "stored".to_string(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
         last_authenticated_at: None,
@@ -1480,6 +1678,26 @@ fn delete_account_requests_refresh_for_all_providers() {
                 app.config.selected_kimi_account_ids = vec![keep_id.to_string()];
                 "remove".to_string()
             }
+            ProviderId::Synthetic => {
+                app.config
+                    .synthetic_managed_accounts
+                    .push(synthetic_account(keep_id));
+                app.config
+                    .synthetic_managed_accounts
+                    .push(synthetic_account("remove"));
+                app.config.selected_synthetic_account_ids = vec![keep_id.to_string()];
+                "remove".to_string()
+            }
+            ProviderId::OpenRouter => {
+                app.config
+                    .openrouter_managed_accounts
+                    .push(openrouter_account(keep_id));
+                app.config
+                    .openrouter_managed_accounts
+                    .push(openrouter_account("remove"));
+                app.config.selected_openrouter_account_ids = vec![keep_id.to_string()];
+                "remove".to_string()
+            }
             ProviderId::Antigravity => {
                 app.config
                     .antigravity_managed_accounts
@@ -1490,9 +1708,26 @@ fn delete_account_requests_refresh_for_all_providers() {
                 app.config.selected_antigravity_account_ids = vec![keep_id.to_string()];
                 "remove".to_string()
             }
+            ProviderId::CommandCode => {
+                let now = Utc::now();
+                app.config.command_code_managed_accounts = [keep_id, "remove"]
+                    .into_iter()
+                    .map(|id| crate::config::ManagedCommandCodeAccountConfig {
+                        id: id.to_string(),
+                        label: id.to_string(),
+                        provider_account_id: None,
+                        created_at: now,
+                        updated_at: now,
+                        last_authenticated_at: Some(now),
+                    })
+                    .collect();
+                app.config.selected_command_code_account_ids = vec![keep_id.to_string()];
+                "remove".to_string()
+            }
             ProviderId::OpenCodeGo | ProviderId::Grok => continue,
         };
 
+        persist_config(&mut app);
         let _task = app.delete_account(provider, &remove_account_id);
 
         assert!(

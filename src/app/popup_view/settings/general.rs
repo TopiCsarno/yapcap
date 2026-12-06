@@ -1,20 +1,30 @@
 use super::super::{
-    Alignment, Background, ButtonInteraction, Element, Length, Message, PanelIconStyle, ProviderId,
-    ResetTimeFormat, UsageAmountFormat, UsageWindow, apply_alpha, component_container_style,
+    Alignment, Background, ButtonInteraction, Element, Length, Message, PanelIconStyle,
+    PanelValueDisplay, ProviderIconStyle, ProviderId, ResetTimeFormat, UsageAmountFormat,
+    UsageWindow, apply_alpha, card_meter_surface, component_container_style,
     component_divider_color, component_hover_color, component_on_color, component_selected_color,
-    component_surface_color, container, fl, progress_bar, provider_icon_handle,
-    provider_icon_variant, row, settings_block, usage_display, widget,
+    component_surface_color, container, fl, progress_bar, provider_icon_handle, row,
+    settings_block, usage_display, widget,
 };
+use crate::app::applet::{APPLET_PRIMARY_BAR_GIRTH, APPLET_SECONDARY_BAR_GIRTH};
+use crate::app::meter::{UsageLevel, meter_class};
 
 pub(super) fn general_settings_view<'a>(config: &'a crate::config::Config) -> Element<'a, Message> {
     let refresh_section = refresh_section(config.refresh_interval_seconds);
-    let panel_icon_section = panel_icon_section(config.panel_icon_style);
+    let panel_icon_section =
+        panel_icon_section(config.panel_icon_style, config.provider_icon_style);
+    let provider_icon_section = provider_icon_section(config.provider_icon_style);
+    let panel_font_size_section = panel_font_size_section(config.effective_panel_font_size());
+    let panel_value_section = panel_value_section(config.panel_value_display);
     let reset_time_section = reset_time_section(config.reset_time_format);
     let usage_amount_section = usage_amount_section(config.usage_amount_format);
     Element::from(
         cosmic::iced::widget::column![
             refresh_section,
             panel_icon_section,
+            provider_icon_section,
+            panel_font_size_section,
+            panel_value_section,
             reset_time_section,
             usage_amount_section
         ]
@@ -66,7 +76,10 @@ fn refresh_section(current_seconds: u64) -> Element<'static, Message> {
     )
 }
 
-fn panel_icon_section(current_style: PanelIconStyle) -> Element<'static, Message> {
+fn panel_icon_section(
+    current_style: PanelIconStyle,
+    icon_style: ProviderIconStyle,
+) -> Element<'static, Message> {
     let options = [
         PanelIconStyle::LogoAndBars,
         PanelIconStyle::BarsOnly,
@@ -83,7 +96,7 @@ fn panel_icon_section(current_style: PanelIconStyle) -> Element<'static, Message
                 let content = segmented_option_content(
                     index,
                     is_selected,
-                    panel_icon_preview(*style),
+                    panel_icon_preview(*style, icon_style),
                     [9, 6],
                     36.0,
                 );
@@ -118,21 +131,23 @@ fn panel_icon_section(current_style: PanelIconStyle) -> Element<'static, Message
     )
 }
 
-fn panel_icon_preview(style: PanelIconStyle) -> Element<'static, Message> {
-    let logo = widget::icon::icon(provider_icon_handle(
-        ProviderId::Codex,
-        provider_icon_variant(),
-    ))
-    .size(16)
-    .width(Length::Fixed(16.0))
-    .height(Length::Fixed(16.0));
+fn panel_icon_preview(
+    style: PanelIconStyle,
+    icon_style: ProviderIconStyle,
+) -> Element<'static, Message> {
+    let logo = widget::icon::icon(provider_icon_handle(ProviderId::Codex, icon_style))
+        .size(16)
+        .width(Length::Fixed(16.0))
+        .height(Length::Fixed(16.0));
     let bars = cosmic::iced::widget::column![
         progress_bar(0.0..=100.0, 86.5)
             .length(Length::Fixed(38.0))
-            .girth(Length::Fixed(5.0)),
+            .girth(Length::Fixed(APPLET_PRIMARY_BAR_GIRTH))
+            .class(meter_class(UsageLevel::from_used(86.5), card_meter_surface)),
         progress_bar(0.0..=100.0, 42.0)
             .length(Length::Fixed(38.0))
-            .girth(Length::Fixed(3.0)),
+            .girth(Length::Fixed(APPLET_SECONDARY_BAR_GIRTH))
+            .class(meter_class(UsageLevel::from_used(42.0), card_meter_surface)),
     ]
     .spacing(3)
     .width(Length::Fixed(38.0));
@@ -152,6 +167,147 @@ fn panel_icon_preview(style: PanelIconStyle) -> Element<'static, Message> {
 
     container(preview)
         .height(Length::Fixed(22.0))
+        .align_y(Alignment::Center)
+        .into()
+}
+
+fn panel_font_size_section(current: u16) -> Element<'static, Message> {
+    let value_label = widget::text(format!("{current}")).size(14);
+    let slider = cosmic::iced::widget::slider(
+        crate::config::PANEL_FONT_SIZE_MIN..=crate::config::PANEL_FONT_SIZE_MAX,
+        current,
+        Message::SetPanelFontSize,
+    )
+    .step(1u16)
+    .width(Length::Fill);
+
+    let content = row![
+        widget::tooltip::tooltip(
+            value_label,
+            widget::text(fl!("panel-font-size-tooltip")).size(12),
+            widget::tooltip::Position::Top,
+        ),
+        container(slider).width(Length::Fill),
+    ]
+    .spacing(10)
+    .align_y(Alignment::Center)
+    .width(Length::Fill);
+
+    settings_block(
+        widget::text(fl!("panel-font-size-section-title"))
+            .size(16)
+            .into(),
+        container(content).padding([4, 0]),
+    )
+}
+
+fn panel_value_section(current_display: PanelValueDisplay) -> Element<'static, Message> {
+    let options = [
+        (PanelValueDisplay::Percent, fl!("panel-value-percent")),
+        (PanelValueDisplay::Amount, fl!("panel-value-amount")),
+        (PanelValueDisplay::Both, fl!("panel-value-both")),
+    ];
+
+    let buttons = options.iter().enumerate().fold(
+        row![].width(Length::Fill),
+        |row, (index, (display, text))| {
+            let is_selected = *display == current_display;
+            let content = segmented_option_content(
+                index,
+                is_selected,
+                segmented_option_text(text.clone(), 12, is_selected),
+                [9, 8],
+                34.0,
+            );
+            let tooltip = match *display {
+                PanelValueDisplay::Percent => fl!("panel-value-percent-tooltip"),
+                PanelValueDisplay::Amount => fl!("panel-value-amount-tooltip"),
+                PanelValueDisplay::Both => fl!("panel-value-both-tooltip"),
+            };
+            row.push(widget::tooltip::tooltip(
+                widget::button::custom(content)
+                    .class(segmented_option_class(
+                        is_selected,
+                        index == 0,
+                        index + 1 == options.len(),
+                    ))
+                    .padding(0)
+                    .on_press(Message::SetPanelValueDisplay(*display))
+                    .width(Length::FillPortion(1)),
+                widget::text(tooltip).size(12),
+                widget::tooltip::Position::Top,
+            ))
+        },
+    );
+
+    settings_block(
+        widget::text(fl!("panel-value-section-title"))
+            .size(16)
+            .into(),
+        segmented_options(buttons.into()),
+    )
+}
+
+fn provider_icon_section(current_style: ProviderIconStyle) -> Element<'static, Message> {
+    let options = [
+        (ProviderIconStyle::Color, fl!("provider-icons-color")),
+        (
+            ProviderIconStyle::Monochrome,
+            fl!("provider-icons-monochrome"),
+        ),
+    ];
+
+    let buttons = options.iter().enumerate().fold(
+        row![].width(Length::Fill),
+        |row, (index, (style, text))| {
+            let is_selected = *style == current_style;
+            let content = segmented_option_content(
+                index,
+                is_selected,
+                provider_icon_option(*style, text.clone(), is_selected),
+                [9, 8],
+                34.0,
+            );
+            let tooltip = match *style {
+                ProviderIconStyle::Color => fl!("provider-icons-color-tooltip"),
+                ProviderIconStyle::Monochrome => fl!("provider-icons-monochrome-tooltip"),
+            };
+            row.push(widget::tooltip::tooltip(
+                widget::button::custom(content)
+                    .class(segmented_option_class(
+                        is_selected,
+                        index == 0,
+                        index + 1 == options.len(),
+                    ))
+                    .padding(0)
+                    .on_press(Message::SetProviderIconStyle(*style))
+                    .width(Length::FillPortion(1)),
+                widget::text(tooltip).size(12),
+                widget::tooltip::Position::Top,
+            ))
+        },
+    );
+
+    settings_block(
+        widget::text(fl!("provider-icons-section-title"))
+            .size(16)
+            .into(),
+        segmented_options(buttons.into()),
+    )
+}
+
+fn provider_icon_option(
+    style: ProviderIconStyle,
+    label: String,
+    selected: bool,
+) -> Element<'static, Message> {
+    let samples = [ProviderId::Claude, ProviderId::Codex, ProviderId::Gemini]
+        .into_iter()
+        .fold(row![].spacing(3), |samples, provider| {
+            samples.push(widget::icon::icon(provider_icon_handle(provider, style)).size(14))
+        });
+    row![samples, segmented_option_text(label, 12, selected)]
+        .spacing(8)
         .align_y(Alignment::Center)
         .into()
 }

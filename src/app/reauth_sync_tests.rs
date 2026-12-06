@@ -2,7 +2,7 @@
 
 use super::tests::test_app;
 use super::{AppModel, Message, ProviderId};
-use crate::config::ManagedCopilotAccountConfig;
+use crate::config::{APP_ID, ManagedCopilotAccountConfig};
 use crate::model::AuthState;
 use crate::providers::registry;
 use crate::refresh_owner::{RefreshOwner, RefreshOwnerAttempt};
@@ -79,6 +79,24 @@ fn runtime_account_id(app: &AppModel) -> String {
         .clone()
 }
 
+fn copilot_request(app: &AppModel) -> Option<&ProviderRefreshRequest> {
+    app.shared_control
+        .requests
+        .iter()
+        .find(|request| request.provider == ProviderId::Copilot)
+}
+
+fn persisted_auth_state() -> AuthState {
+    crate::shared_state::load_runtime(APP_ID)
+        .expect("persisted runtime state")
+        .app_state
+        .accounts_for(ProviderId::Copilot)
+        .first()
+        .expect("copilot account in persisted state")
+        .auth_state
+        .clone()
+}
+
 #[test]
 fn owner_clears_action_required_for_account_reauthenticated_elsewhere() {
     let (_env, mut app) = app_with_action_required_account(Some(owner("reauth-elsewhere")));
@@ -97,6 +115,26 @@ fn owner_clears_action_required_for_account_reauthenticated_elsewhere() {
             .unwrap()
             .is_refreshing
     );
+    assert!(copilot_request(&app).is_some());
+}
+
+#[test]
+fn owner_persists_reauthentication_when_refresh_is_not_scheduled() {
+    let (_env, mut app) = app_with_action_required_account(Some(owner("reauth-persist")));
+    let account_id = runtime_account_id(&app);
+    app.state
+        .provider_mut(ProviderId::Copilot)
+        .unwrap()
+        .is_refreshing = true;
+
+    let task = app.handle_message(Message::UpdateSharedControl(
+        Box::new(account_action_control(vec![account_id])),
+        vec!["requests"],
+    ));
+
+    assert_eq!(task.units(), 0);
+    assert!(copilot_request(&app).is_none());
+    assert_eq!(persisted_auth_state(), AuthState::Ready);
 }
 
 #[test]
@@ -119,13 +157,26 @@ fn non_owner_reauth_refresh_request_names_account() {
 
     let _ = app.request_provider_refresh_after_reauth(ProviderId::Copilot, account_id.clone());
 
-    let request = app
-        .shared_control
-        .requests
-        .iter()
-        .find(|request| request.provider == ProviderId::Copilot)
-        .expect("copilot refresh request");
+    let request = copilot_request(&app).expect("copilot refresh request");
     assert_eq!(request.reason, RefreshRequestReason::AccountAction);
+    assert_eq!(request.reauthenticated_account_ids, vec![account_id]);
+}
+
+#[test]
+fn login_success_sends_reauthenticated_account_with_refresh_request() {
+    let (_env, mut app) = app_with_action_required_account(None);
+    let account_id = runtime_account_id(&app);
+
+    let result = super::login::apply_login_success_checked(
+        &mut app,
+        ProviderId::Copilot,
+        "flow-1",
+        account_id.clone(),
+        |_| {},
+    );
+
+    assert!(result.is_ok());
+    let request = copilot_request(&app).expect("copilot refresh request");
     assert_eq!(request.reauthenticated_account_ids, vec![account_id]);
 }
 

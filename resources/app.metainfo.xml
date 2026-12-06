@@ -201,6 +201,12 @@
     <keyword xml:lang="pl">Aplet</keyword>
   </keywords>
   <releases>
+    <release type="stable" version="1.1.0" date="2026-12-06">
+      <description>
+        <p>Adds Arch Linux packaging produced by the release flow.</p>
+        <p>Colors both panel usage bars when a provider hits its weekly limit to mark it unavailable.</p>
+      </description>
+    </release>
     <release type="stable" version="1.0.0" date="2026-12-04">
       <description>
         <p>Renames YapCap to Tanken with a new logo, and migrates existing YapCap accounts and settings on first start.</p>

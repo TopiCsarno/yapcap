@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
+### Added
+
+- Added Arch Linux AUR packaging (`cosmic-ext-applet-tanken-bin`), rendered
+  from the release tarball by the release flow and published as a workflow
+  artifact.
+
+### Changed
+
+- Changed panel bar colors when usage limits are hit: hitting a weekly limit
+  now colors both bars to mark the provider unavailable, while hitting the
+  five-hour limit still colors only its own bar.
+
 ## [1.0.0] - 2026-12-04
 
 ### Added
@@ -137,7 +151,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added multi-account usage rendering and concurrent provider refreshes.
 - Added COSMIC configuration persistence and Flatpak packaging.
 
-[Unreleased]: https://github.com/Ashex/tanken/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Ashex/tanken/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Ashex/tanken/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Ashex/tanken/releases/tag/v1.0.0
 [0.6.0]: https://github.com/TopiCsarno/yapcap/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/TopiCsarno/yapcap/compare/v0.5.1...v0.5.2

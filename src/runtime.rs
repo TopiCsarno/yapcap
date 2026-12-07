@@ -462,18 +462,20 @@ pub(crate) fn mark_account_reauthenticated(
     state: &mut AppState,
     provider: ProviderId,
     account_id: &str,
-) {
-    if let Some(account) = state
+) -> bool {
+    let Some(account) = state
         .provider_accounts
         .iter_mut()
         .find(|a| a.provider == provider && a.account_id == account_id)
-    {
-        account.health = ProviderHealth::Ok;
-        account.auth_state = AuthState::Ready;
-        account.error = None;
-        account.retry_after = None;
-        account.consecutive_failures = 0;
-    }
+    else {
+        return false;
+    };
+    account.health = ProviderHealth::Ok;
+    account.auth_state = AuthState::Ready;
+    account.error = None;
+    account.retry_after = None;
+    account.consecutive_failures = 0;
+    true
 }
 
 fn ensure_provider_states(state: &mut AppState) {

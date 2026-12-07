@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod login;
+mod moonshot;
 pub mod opencode;
 pub mod storage;
 
@@ -74,17 +75,53 @@ pub async fn fetch(
         .filter(|key| !key.is_empty())
         .ok_or(KimiError::LoginRequired)?;
 
+    match fetch_kimi(client, &api_key).await {
+        Ok(snapshot) => Ok(snapshot),
+        Err(error) if should_try_moonshot(&error) => moonshot::fetch(client, &api_key)
+            .await
+            .map_err(|fallback| select_fallback_error(error, fallback)),
+        Err(error) => Err(error),
+    }
+}
+
+async fn fetch_kimi(client: &reqwest::Client, api_key: &str) -> Result<UsageSnapshot, KimiError> {
+    let body = get_body(client, KIMI_API_URL, api_key).await?;
+    parse(&body, Utc::now())
+}
+
+fn should_try_moonshot(error: &KimiError) -> bool {
+    matches!(error, KimiError::LoginRequired | KimiError::NoUsageData)
+}
+
+fn select_fallback_error(original: KimiError, fallback: KimiError) -> KimiError {
+    match &fallback {
+        KimiError::RateLimited { .. } | KimiError::UsageHttp { .. } => fallback,
+        KimiError::UsageEndpoint(error) if error.status().is_some() => fallback,
+        _ => original,
+    }
+}
+
+async fn get_body(client: &reqwest::Client, url: &str, api_key: &str) -> Result<String, KimiError> {
     let response = client
-        .get(KIMI_API_URL)
+        .get(url)
         .header(reqwest::header::ACCEPT, "application/json")
         .bearer_auth(api_key)
         .send()
         .await
         .map_err(KimiError::UsageRequest)?;
 
+    handle_status(&response)?;
+
+    let response = response
+        .error_for_status()
+        .map_err(KimiError::UsageEndpoint)?;
+    response.text().await.map_err(KimiError::UsageEndpoint)
+}
+
+fn handle_status(response: &reqwest::Response) -> Result<(), KimiError> {
     match response.status() {
         reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN => {
-            return Err(KimiError::LoginRequired);
+            Err(KimiError::LoginRequired)
         }
         reqwest::StatusCode::TOO_MANY_REQUESTS => {
             let retry_after_secs = response
@@ -92,21 +129,13 @@ pub async fn fetch(
                 .get(reqwest::header::RETRY_AFTER)
                 .and_then(|value| value.to_str().ok())
                 .and_then(|value| value.parse().ok());
-            return Err(KimiError::RateLimited { retry_after_secs });
+            Err(KimiError::RateLimited { retry_after_secs })
         }
-        status if status.is_server_error() => {
-            return Err(KimiError::UsageHttp {
-                status: status.as_u16(),
-            });
-        }
-        _ => {}
+        status if status.is_server_error() => Err(KimiError::UsageHttp {
+            status: status.as_u16(),
+        }),
+        _ => Ok(()),
     }
-
-    let response = response
-        .error_for_status()
-        .map_err(KimiError::UsageEndpoint)?;
-    let body = response.text().await.map_err(KimiError::UsageEndpoint)?;
-    parse(&body, Utc::now())
 }
 
 pub fn parse(body: &str, updated_at: DateTime<Utc>) -> Result<UsageSnapshot, KimiError> {
@@ -214,122 +243,4 @@ fn window(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const UPDATED_AT: &str = "2026-08-04T06:21:48Z";
-
-    fn updated_at() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(UPDATED_AT)
-            .unwrap()
-            .with_timezone(&Utc)
-    }
-
-    #[test]
-    fn parses_used_usage_and_rate_limit_windows() {
-        let snapshot = parse(
-            r#"{
-                "usage":{"limit":"100","used":"40","resetTime":"2026-08-05T06:21:48Z"},
-                "limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},"detail":{"limit":"100","used":"15","resetTime":"2026-08-04T07:21:48Z"}}],
-                "user":{"membership":{"level":"LEVEL_INTERMEDIATE"}}
-            }"#,
-            updated_at(),
-        )
-        .unwrap();
-
-        assert_eq!(snapshot.provider, ProviderId::Kimi);
-        assert_eq!(snapshot.windows.len(), 2);
-        assert_eq!(snapshot.windows[0].label, "Weekly");
-        assert_eq!(snapshot.windows[0].used_percent, 40.0);
-        assert!(snapshot.windows[0].reset_at.is_some());
-        assert_eq!(snapshot.windows[0].window_seconds, Some(7 * 24 * 3600));
-        assert_eq!(snapshot.windows[1].label, "Rate Limit (300m)");
-        assert!((snapshot.windows[1].used_percent - 15.0).abs() < 0.001);
-        assert_eq!(snapshot.windows[1].window_seconds, Some(18_000));
-        assert_eq!(
-            snapshot.identity.plan.as_deref(),
-            Some("LEVEL_INTERMEDIATE")
-        );
-    }
-
-    #[test]
-    fn parses_remaining_only_windows() {
-        let snapshot = parse(
-            r#"{
-                "usage":{"limit":"100","remaining":"25"},
-                "limits":[{"window":{"duration":60},"detail":{"limit":"200","remaining":"50"}}]
-            }"#,
-            updated_at(),
-        )
-        .unwrap();
-
-        assert_eq!(snapshot.windows[0].used_percent, 75.0);
-        assert_eq!(snapshot.windows[1].used_percent, 75.0);
-    }
-
-    #[test]
-    fn parses_weekly_usage_without_limits() {
-        let snapshot = parse(
-            r#"{"usage":{"limit":"100","used":"40","resetTime":"2026-08-05T06:21:48Z"}}"#,
-            updated_at(),
-        )
-        .unwrap();
-
-        assert_eq!(snapshot.windows.len(), 1);
-        assert_eq!(snapshot.windows[0].label, "Weekly");
-    }
-
-    #[test]
-    fn rejects_empty_windows() {
-        let result = parse(
-            r#"{"usage":{"limit":"0","used":"0"},"limits":[]}"#,
-            updated_at(),
-        );
-
-        assert!(matches!(result, Err(KimiError::NoUsageData)));
-    }
-
-    #[test]
-    fn rejects_invalid_json() {
-        let result = parse("not-json", updated_at());
-
-        assert!(matches!(result, Err(KimiError::DecodeUsage(_))));
-    }
-
-    #[test]
-    fn parses_api_errors() {
-        let result = parse(r#"{"error":{"message":"invalid request"}}"#, updated_at());
-
-        assert!(matches!(result, Err(KimiError::ApiError { .. })));
-    }
-
-    #[test]
-    fn sync_managed_accounts_filters_empty_sources() {
-        let now = Utc::now();
-        let mut config = Config {
-            kimi_managed_accounts: vec![
-                ManagedKimiAccountConfig {
-                    id: "kimi-1".to_string(),
-                    label: "Configured".to_string(),
-                    api_key_source: "env:KIMI_API_KEY".to_string(),
-                    created_at: now,
-                    updated_at: now,
-                    last_authenticated_at: None,
-                },
-                ManagedKimiAccountConfig {
-                    id: "kimi-2".to_string(),
-                    label: "Empty".to_string(),
-                    api_key_source: String::new(),
-                    created_at: now,
-                    updated_at: now,
-                    last_authenticated_at: None,
-                },
-            ],
-            ..Config::default()
-        };
-
-        assert!(sync_managed_accounts(&mut config));
-        assert_eq!(config.kimi_managed_accounts.len(), 1);
-        assert_eq!(config.kimi_managed_accounts[0].id, "kimi-1");
-    }
-}
+mod tests;

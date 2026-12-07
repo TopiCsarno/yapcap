@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added Z.AI Coding Plan usage tracking with managed API keys, five-hour, weekly,
   and optional MCP windows, plus content-aware OpenCode key detection and prefill.
 
+- Added Moonshot Platform API-key support for Kimi accounts with purchased
+  credits. If Kimi Coding rejects the key or returns no usage data, YapCap
+  fetches the Moonshot credits balance and displays it in USD, including zero.
+
+### Fixed
+
+- Fixed the Kimi back button's text contrast in light COSMIC themes.
+
 ## [0.6.0] - 2026-09-03
 
 ### Added

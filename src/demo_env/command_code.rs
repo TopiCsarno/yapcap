@@ -12,6 +12,7 @@ pub(super) fn configure(config: &mut Config) {
     config.command_code_managed_accounts = vec![ManagedCommandCodeAccountConfig {
         id: ID.to_string(),
         label: "Command Code".to_string(),
+        provider_account_id: None,
         created_at: now,
         updated_at: now,
         last_authenticated_at: Some(now),

@@ -96,3 +96,26 @@ async fn a_nonce_authenticated_form_denial_finishes_without_a_redirect() {
         .unwrap();
     assert!(result.unwrap_err().contains("denied"));
 }
+
+#[tokio::test]
+async fn an_idle_connection_does_not_block_the_real_redirect() {
+    let browser = browser().await;
+    let address = browser.listener.local_addr().unwrap();
+    let task = tokio::spawn(browser.wait());
+    let _idle = TcpStream::connect(address).await.unwrap();
+    let response = tokio::time::timeout(
+        Duration::from_secs(2),
+        exchange(address, form("state=fixture-state&apiKey=fixture-key")),
+    )
+    .await
+    .unwrap();
+    assert!(response.starts_with("HTTP/1.1 303 "));
+    let response = exchange(address, complete("fixture-state")).await;
+    assert!(response.starts_with("HTTP/1.1 200 "));
+    let key = tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(key, "fixture-key");
+}

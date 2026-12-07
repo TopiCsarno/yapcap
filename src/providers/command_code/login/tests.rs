@@ -28,6 +28,7 @@ fn reauthentication_preserves_account_identity_label_and_creation_time() {
     let existing = ManagedCommandCodeAccountConfig {
         id: "fixture-account".to_string(),
         label: "Work".to_string(),
+        provider_account_id: None,
         created_at,
         updated_at: created_at,
         last_authenticated_at: None,
@@ -43,6 +44,7 @@ fn reauthentication_preserves_account_identity_label_and_creation_time() {
         CommandCodeLoginSuccess {
             api_key: "fixture-key".to_string(),
             label: "Different label".to_string(),
+            provider_account_id: None,
         },
     )
     .unwrap();
@@ -67,6 +69,7 @@ fn deleted_reauthentication_target_is_not_recreated() {
             CommandCodeLoginSuccess {
                 api_key: "fixture-key".to_string(),
                 label: "Fixture".to_string(),
+                provider_account_id: None,
             }
         )
         .is_err()
@@ -86,6 +89,7 @@ fn new_api_key_files_have_owner_only_permissions() {
         CommandCodeLoginSuccess {
             api_key: "fixture-key".to_string(),
             label: "Fixture".to_string(),
+            provider_account_id: None,
         },
     )
     .unwrap();
@@ -117,6 +121,7 @@ fn duplicate_key_is_rejected_without_overwriting_the_original() {
         CommandCodeLoginSuccess {
             api_key: "fixture-key".to_string(),
             label: "First".to_string(),
+            provider_account_id: None,
         },
     )
     .unwrap();
@@ -129,6 +134,7 @@ fn duplicate_key_is_rejected_without_overwriting_the_original() {
             CommandCodeLoginSuccess {
                 api_key: "fixture-key".to_string(),
                 label: "Second".to_string(),
+                provider_account_id: None,
             }
         )
         .is_err()
@@ -138,4 +144,48 @@ fn duplicate_key_is_rejected_without_overwriting_the_original() {
         "fixture-key"
     );
     assert!(super::account::load_key(&second.account_id).is_err());
+}
+
+#[test]
+fn same_user_with_a_different_key_is_rejected() {
+    let _env = crate::test_support::test_env();
+    let mut config = Config::default();
+    let first = prepare(&config, None).unwrap();
+    let account = commit(
+        &config,
+        &first,
+        CommandCodeLoginSuccess {
+            api_key: "fixture-key-one".to_string(),
+            label: "First".to_string(),
+            provider_account_id: Some("fixture-user".to_string()),
+        },
+    )
+    .unwrap();
+    assert_eq!(account.provider_account_id.as_deref(), Some("fixture-user"));
+    super::account::apply(&mut config, account);
+    let second = prepare(&config, None).unwrap();
+    let result = commit(
+        &config,
+        &second,
+        CommandCodeLoginSuccess {
+            api_key: "fixture-key-two".to_string(),
+            label: "Second".to_string(),
+            provider_account_id: Some("fixture-user".to_string()),
+        },
+    );
+    assert!(result.is_err());
+    assert!(super::account::load_key(&second.account_id).is_err());
+    let other = prepare(&config, None).unwrap();
+    assert!(
+        commit(
+            &config,
+            &other,
+            CommandCodeLoginSuccess {
+                api_key: "fixture-key-three".to_string(),
+                label: "Other".to_string(),
+                provider_account_id: Some("other-user".to_string()),
+            },
+        )
+        .is_ok()
+    );
 }

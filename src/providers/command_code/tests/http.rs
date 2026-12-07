@@ -66,7 +66,8 @@ async fn maps_authentication_permission_and_rate_limit_failures() {
         match status {
             401 => assert!(error.requires_user_action()),
             403 => {
-                assert!(!error.requires_user_action());
+                assert!(matches!(error, CommandCodeError::AccessDenied));
+                assert!(error.requires_user_action());
                 assert!(!error.is_transient());
             }
             429 => {

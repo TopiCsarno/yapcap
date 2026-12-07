@@ -58,6 +58,7 @@ fn registry_discovers_and_deletes_only_command_code_accounts() {
         command_code_managed_accounts: vec![crate::config::ManagedCommandCodeAccountConfig {
             id: "fixture-command-code".to_string(),
             label: "Fixture".to_string(),
+            provider_account_id: None,
             created_at: now,
             updated_at: now,
             last_authenticated_at: Some(now),
@@ -84,11 +85,13 @@ fn registry_discovers_and_deletes_only_command_code_accounts() {
 
 #[cfg(unix)]
 #[test]
-fn cli_import_refuses_symlinks() {
+fn cli_import_follows_symlinked_credentials_within_the_size_cap() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("source.json");
     let link = root.path().join("auth.json");
     std::fs::write(&source, r#"{"apiKey":"fixture-key"}"#).unwrap();
-    std::os::unix::fs::symlink(source, &link).unwrap();
+    std::os::unix::fs::symlink(&source, &link).unwrap();
+    assert_eq!(account::import_key_at(&link).unwrap(), "fixture-key");
+    std::fs::write(&source, " ".repeat(70_000)).unwrap();
     assert!(account::import_key_at(&link).is_err());
 }

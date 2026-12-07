@@ -72,6 +72,7 @@ fn command_code_watcher_update_does_not_replace_existing_accounts() {
         command_code_managed_accounts: vec![ManagedCommandCodeAccountConfig {
             id: "fixture-command-code".to_string(),
             label: "Fixture".to_string(),
+            provider_account_id: None,
             created_at: now,
             updated_at: now,
             last_authenticated_at: Some(now),
@@ -134,6 +135,7 @@ fn account_metadata_never_contains_the_key() {
     let account = ManagedCommandCodeAccountConfig {
         id: "fixture-command-code".to_string(),
         label: "Fixture".to_string(),
+        provider_account_id: Some("fixture-user".to_string()),
         created_at: now,
         updated_at: now,
         last_authenticated_at: None,
@@ -141,6 +143,23 @@ fn account_metadata_never_contains_the_key() {
     let value = serde_json::to_value(account).unwrap();
     assert!(value.get("api_key").is_none());
     assert!(value.get("access_token").is_none());
+}
+
+#[test]
+fn legacy_command_code_account_without_provider_account_id_deserializes() {
+    let now = Utc::now();
+    let expected = ManagedCommandCodeAccountConfig {
+        id: "fixture-command-code".to_string(),
+        label: "Fixture".to_string(),
+        provider_account_id: None,
+        created_at: now,
+        updated_at: now,
+        last_authenticated_at: None,
+    };
+    let mut value = serde_json::to_value(&expected).unwrap();
+    value.as_object_mut().unwrap().remove("provider_account_id");
+    let restored: ManagedCommandCodeAccountConfig = serde_json::from_value(value).unwrap();
+    assert_eq!(restored, expected);
 }
 
 #[test]

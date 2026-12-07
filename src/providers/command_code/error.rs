@@ -24,7 +24,10 @@ pub enum CommandCodeError {
 
 impl CommandCodeError {
     pub fn requires_user_action(&self) -> bool {
-        matches!(self, Self::LoginRequired | Self::Storage)
+        matches!(
+            self,
+            Self::LoginRequired | Self::AccessDenied | Self::Storage
+        )
     }
 
     pub fn is_network_unavailable(&self) -> bool {

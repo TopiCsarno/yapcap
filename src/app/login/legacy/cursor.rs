@@ -3,6 +3,7 @@ use crate::app::{
     AppModel, CursorScanResult, CursorScanState, ManagedCursorAccountConfig, Message,
     ProviderAccountRuntimeState, ProviderId, Task, cursor, runtime,
 };
+use crate::providers::registry;
 use crate::shared_state::RefreshRequestReason;
 
 impl AppModel {
@@ -71,6 +72,7 @@ impl AppModel {
                 let mut applied_account = new_account.clone();
                 self.write_config(|new_config| {
                     applied_account = cursor::upsert_managed_account(new_config, new_account);
+                    registry::sync_panel_ids_with_discoveries(new_config, ProviderId::Cursor);
                 });
                 runtime::reconcile_provider(
                     &self.config,

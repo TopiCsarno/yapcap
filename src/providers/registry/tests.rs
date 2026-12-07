@@ -1,5 +1,5 @@
 use super::*;
-use crate::config::Config;
+use crate::config::{Config, ManagedGrokAccountConfig};
 use crate::providers::interface::ProviderAccountAction;
 
 #[test]
@@ -129,6 +129,92 @@ fn each_provider_resolves_accounts() {
             "default config should have no accounts for {provider:?}"
         );
     }
+}
+
+#[test]
+fn panel_account_flag_toggle_is_independent_of_selection() {
+    let mut config = Config {
+        selected_grok_account_ids: vec!["selected".to_string()],
+        ..Config::default()
+    };
+
+    toggle_account_panel_flag(ProviderId::Grok, &mut config, "panel-account");
+    assert_eq!(config.panel_grok_account_ids, ["panel-account"]);
+    assert_eq!(config.selected_grok_account_ids, ["selected"]);
+
+    toggle_account_panel_flag(ProviderId::Grok, &mut config, "panel-account");
+    assert!(config.panel_grok_account_ids.is_empty());
+    assert_eq!(config.selected_grok_account_ids, ["selected"]);
+}
+
+fn grok_account(id: &str) -> ManagedGrokAccountConfig {
+    let now = chrono::Utc::now();
+    ManagedGrokAccountConfig {
+        id: id.to_string(),
+        label: "Grok User".to_string(),
+        config_dir: std::path::PathBuf::from("/tmp").join(id),
+        email: Some("grok@example.com".to_string()),
+        provider_account_id: Some("user-1".to_string()),
+        team_id: None,
+        plan: None,
+        created_at: now,
+        updated_at: now,
+        last_authenticated_at: None,
+    }
+}
+
+#[test]
+fn panel_account_flags_prune_unknown_discoveries_without_selecting() {
+    let mut config = Config {
+        selected_grok_account_ids: vec!["selected".to_string()],
+        panel_grok_account_ids: vec![
+            "grok-1".to_string(),
+            "missing".to_string(),
+            "grok-1".to_string(),
+        ],
+        grok_managed_accounts: vec![grok_account("grok-1")],
+        ..Config::default()
+    };
+
+    assert!(sync_panel_ids_with_discoveries(
+        &mut config,
+        ProviderId::Grok
+    ));
+
+    assert_eq!(config.panel_grok_account_ids, ["grok-1"]);
+    assert_eq!(config.selected_grok_account_ids, ["selected"]);
+    assert!(!sync_panel_ids_with_discoveries(
+        &mut config,
+        ProviderId::Grok
+    ));
+}
+
+#[test]
+fn startup_sync_drops_panel_flags_for_accounts_that_no_longer_exist() {
+    let mut config = Config {
+        panel_grok_account_ids: vec!["grok-1".to_string(), "gone".to_string()],
+        grok_managed_accounts: vec![grok_account("grok-1")],
+        ..Config::default()
+    };
+
+    assert!(startup_sync(&mut config));
+    assert_eq!(config.panel_grok_account_ids, ["grok-1"]);
+}
+
+#[test]
+fn panel_account_count_ignores_unknown_and_duplicate_ids() {
+    let config = Config {
+        panel_grok_account_ids: vec![
+            "grok-1".to_string(),
+            "missing".to_string(),
+            "grok-1".to_string(),
+        ],
+        grok_managed_accounts: vec![grok_account("grok-1")],
+        ..Config::default()
+    };
+
+    assert_eq!(panel_account_count(ProviderId::Grok, &config), 1);
+    assert_eq!(panel_account_count(ProviderId::Codex, &config), 0);
 }
 
 #[test]

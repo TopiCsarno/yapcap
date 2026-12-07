@@ -11,7 +11,10 @@ use std::path::PathBuf;
 
 #[cfg(test)]
 mod command_code_tests;
+mod panel_accounts;
 mod watch_update;
+
+pub use panel_accounts::{dedupe_account_ids, migrate_panel_account_flags};
 
 pub const APP_ID: &str = "io.github.TopiCsarno.YapCap";
 
@@ -51,45 +54,69 @@ pub struct Config {
     #[serde(default)]
     pub command_code_enablement: ProviderEnablement,
     pub selected_codex_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_codex_account_ids: Vec<String>,
     pub codex_managed_accounts: Vec<ManagedCodexAccountConfig>,
     pub selected_claude_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_claude_account_ids: Vec<String>,
     pub claude_managed_accounts: Vec<ManagedClaudeAccountConfig>,
     pub selected_cursor_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_cursor_account_ids: Vec<String>,
     pub cursor_managed_accounts: Vec<ManagedCursorAccountConfig>,
     #[serde(default)]
     pub selected_gemini_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_gemini_account_ids: Vec<String>,
     #[serde(default)]
     pub gemini_managed_accounts: Vec<ManagedGeminiAccountConfig>,
     #[serde(default)]
     pub selected_copilot_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_copilot_account_ids: Vec<String>,
+    #[serde(default)]
     pub copilot_managed_accounts: Vec<ManagedCopilotAccountConfig>,
     #[serde(default)]
     pub selected_minimax_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_minimax_account_ids: Vec<String>,
     #[serde(default)]
     pub minimax_managed_accounts: Vec<ManagedMinimaxAccountConfig>,
     #[serde(default)]
     pub selected_zai_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_zai_account_ids: Vec<String>,
+    #[serde(default)]
     pub zai_managed_accounts: Vec<ManagedZaiAccountConfig>,
     #[serde(default)]
     pub selected_kimi_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_kimi_account_ids: Vec<String>,
     #[serde(default)]
     pub kimi_managed_accounts: Vec<ManagedKimiAccountConfig>,
     #[serde(default)]
     pub selected_antigravity_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_antigravity_account_ids: Vec<String>,
+    #[serde(default)]
     pub antigravity_managed_accounts: Vec<ManagedAntigravityAccountConfig>,
     #[serde(default)]
     pub selected_opencode_go_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_opencode_go_account_ids: Vec<String>,
     #[serde(default)]
     pub opencode_go_managed_accounts: Vec<ManagedOpenCodeGoAccountConfig>,
     #[serde(default)]
     pub selected_grok_account_ids: Vec<String>,
     #[serde(default)]
+    pub panel_grok_account_ids: Vec<String>,
+    #[serde(default)]
     pub grok_managed_accounts: Vec<ManagedGrokAccountConfig>,
     #[serde(default)]
     pub selected_command_code_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_command_code_account_ids: Vec<String>,
     #[serde(default)]
     pub command_code_managed_accounts: Vec<ManagedCommandCodeAccountConfig>,
     pub log_level: String,
@@ -117,28 +144,40 @@ impl Default for Config {
             grok_enablement: ProviderEnablement::Auto,
             command_code_enablement: ProviderEnablement::Auto,
             selected_codex_account_ids: Vec::new(),
+            panel_codex_account_ids: Vec::new(),
             codex_managed_accounts: Vec::new(),
             selected_claude_account_ids: Vec::new(),
+            panel_claude_account_ids: Vec::new(),
             claude_managed_accounts: Vec::new(),
             selected_cursor_account_ids: Vec::new(),
+            panel_cursor_account_ids: Vec::new(),
             cursor_managed_accounts: Vec::new(),
             selected_gemini_account_ids: Vec::new(),
+            panel_gemini_account_ids: Vec::new(),
             gemini_managed_accounts: Vec::new(),
             selected_copilot_account_ids: Vec::new(),
+            panel_copilot_account_ids: Vec::new(),
             copilot_managed_accounts: Vec::new(),
             selected_minimax_account_ids: Vec::new(),
+            panel_minimax_account_ids: Vec::new(),
             minimax_managed_accounts: Vec::new(),
             selected_zai_account_ids: Vec::new(),
+            panel_zai_account_ids: Vec::new(),
             zai_managed_accounts: Vec::new(),
             selected_kimi_account_ids: Vec::new(),
+            panel_kimi_account_ids: Vec::new(),
             kimi_managed_accounts: Vec::new(),
             selected_antigravity_account_ids: Vec::new(),
+            panel_antigravity_account_ids: Vec::new(),
             antigravity_managed_accounts: Vec::new(),
             selected_opencode_go_account_ids: Vec::new(),
+            panel_opencode_go_account_ids: Vec::new(),
             opencode_go_managed_accounts: Vec::new(),
             selected_grok_account_ids: Vec::new(),
+            panel_grok_account_ids: Vec::new(),
             grok_managed_accounts: Vec::new(),
             selected_command_code_account_ids: Vec::new(),
+            panel_command_code_account_ids: Vec::new(),
             command_code_managed_accounts: Vec::new(),
             log_level: "info".to_string(),
         }
@@ -569,30 +608,42 @@ pub fn write_changed_config_entries(
         antigravity_enablement,
         opencode_go_enablement,
         selected_codex_account_ids,
+        panel_codex_account_ids,
         codex_managed_accounts,
         selected_claude_account_ids,
+        panel_claude_account_ids,
         claude_managed_accounts,
         selected_cursor_account_ids,
+        panel_cursor_account_ids,
         cursor_managed_accounts,
         selected_gemini_account_ids,
+        panel_gemini_account_ids,
         gemini_managed_accounts,
         selected_copilot_account_ids,
+        panel_copilot_account_ids,
         copilot_managed_accounts,
         selected_minimax_account_ids,
+        panel_minimax_account_ids,
         minimax_managed_accounts,
         selected_zai_account_ids,
+        panel_zai_account_ids,
         zai_managed_accounts,
         selected_kimi_account_ids,
+        panel_kimi_account_ids,
         kimi_managed_accounts,
         selected_antigravity_account_ids,
+        panel_antigravity_account_ids,
         antigravity_managed_accounts,
         selected_opencode_go_account_ids,
+        panel_opencode_go_account_ids,
         opencode_go_managed_accounts,
         grok_enablement,
         selected_grok_account_ids,
+        panel_grok_account_ids,
         grok_managed_accounts,
         command_code_enablement,
         selected_command_code_account_ids,
+        panel_command_code_account_ids,
         command_code_managed_accounts,
         log_level,
     } = new;
@@ -623,29 +674,41 @@ pub fn write_changed_config_entries(
     set_changed!(opencode_go_enablement);
     set_changed!(grok_enablement);
     set_changed!(selected_codex_account_ids);
+    set_changed!(panel_codex_account_ids);
     set_changed!(codex_managed_accounts);
     set_changed!(selected_claude_account_ids);
+    set_changed!(panel_claude_account_ids);
     set_changed!(claude_managed_accounts);
     set_changed!(selected_cursor_account_ids);
+    set_changed!(panel_cursor_account_ids);
     set_changed!(cursor_managed_accounts);
     set_changed!(selected_gemini_account_ids);
+    set_changed!(panel_gemini_account_ids);
     set_changed!(gemini_managed_accounts);
     set_changed!(selected_copilot_account_ids);
+    set_changed!(panel_copilot_account_ids);
     set_changed!(copilot_managed_accounts);
     set_changed!(selected_minimax_account_ids);
+    set_changed!(panel_minimax_account_ids);
     set_changed!(minimax_managed_accounts);
     set_changed!(selected_zai_account_ids);
+    set_changed!(panel_zai_account_ids);
     set_changed!(zai_managed_accounts);
     set_changed!(selected_kimi_account_ids);
+    set_changed!(panel_kimi_account_ids);
     set_changed!(kimi_managed_accounts);
     set_changed!(selected_antigravity_account_ids);
+    set_changed!(panel_antigravity_account_ids);
     set_changed!(antigravity_managed_accounts);
     set_changed!(selected_opencode_go_account_ids);
+    set_changed!(panel_opencode_go_account_ids);
     set_changed!(opencode_go_managed_accounts);
     set_changed!(selected_grok_account_ids);
+    set_changed!(panel_grok_account_ids);
     set_changed!(grok_managed_accounts);
     set_changed!(command_code_enablement);
     set_changed!(selected_command_code_account_ids);
+    set_changed!(panel_command_code_account_ids);
     set_changed!(command_code_managed_accounts);
     set_changed!(log_level);
 
@@ -880,6 +943,7 @@ mod tests {
         new.refresh_interval_seconds = old.refresh_interval_seconds + 60;
         new.kimi_enablement = ProviderEnablement::Enabled;
         new.selected_kimi_account_ids = vec!["kimi-test".to_string()];
+        new.panel_kimi_account_ids = vec!["kimi-panel-test".to_string()];
         new.zai_enablement = ProviderEnablement::Enabled;
         new.selected_zai_account_ids = vec!["zai-test".to_string()];
         let now = Utc::now();

@@ -97,7 +97,6 @@ pub fn apply_config(config: &mut Config) {
     config.selected_opencode_go_account_ids = vec![OPENCODE_GO_ID.to_string()];
     config.selected_grok_account_ids = vec![GROK_PRIMARY_ID.to_string()];
     config.selected_zai_account_ids = vec![ZAI_PRIMARY_ID.to_string()];
-
     for provider in ProviderId::ALL {
         let selected_ids = config.selected_account_ids(provider).to_vec();
         *config.panel_account_ids_mut(provider) = selected_ids;

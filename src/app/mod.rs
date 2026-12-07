@@ -9,6 +9,7 @@ mod popup_view;
 mod provider_actions;
 mod provider_assets;
 mod refresh;
+mod refresh_scheduling;
 mod session;
 mod state;
 #[cfg(test)]
@@ -19,11 +20,8 @@ pub(crate) use self::applet::applet_settings;
 use self::applet::{applet_button, panel_button_size, panel_indicator, select_provider};
 use self::popup_view::ProviderLoginStates;
 use self::provider_assets::{provider_icon_handle, provider_icon_variant};
-use self::refresh::{
-    eligible_flagged_refresh_account_ids, eligible_refresh_account_ids, provider_refresh_due,
-    reconcile_host_active_accounts, refresh_provider_account_statuses_task,
-    refresh_provider_task_for_process,
-};
+use self::refresh::refresh_provider_account_statuses_task;
+use self::refresh_scheduling::ProviderRefreshBatch;
 use self::window::{
     format_retry_delay, open_url, update_check_task, update_retry_delay, update_retry_task,
 };
@@ -138,15 +136,6 @@ pub struct AppModel {
     pub grok_login_handle: Option<Handle>,
     zai_login: Option<ZaiLoginState>,
     zai_login_handle: Option<Handle>,
-}
-
-#[derive(Clone)]
-struct ProviderRefreshBatch {
-    provider: ProviderId,
-    token: u64,
-    started_at: chrono::DateTime<Utc>,
-    pending_account_ids: Vec<String>,
-    request: Option<ProviderRefreshRequest>,
 }
 
 impl Drop for AppModel {
@@ -699,39 +688,6 @@ impl AppModel {
         }
     }
 
-    fn automatic_refresh_task(&mut self) -> Task<Message> {
-        if self.refresh_owner.is_none() {
-            return Task::none();
-        }
-        reconcile_host_active_accounts(&self.config, &mut self.state);
-        let stale_providers = runtime::resolve_stale_refreshes(&mut self.state);
-        let mut tasks = stale_providers
-            .iter()
-            .copied()
-            .map(|provider| self.terminate_refresh_batch(provider))
-            .filter(|task| task.units() > 0)
-            .collect::<Vec<_>>();
-        if !stale_providers.is_empty() {
-            self.persist_runtime_if_owner("stale_refresh_resolved");
-        }
-        let due_providers = ProviderId::ALL
-            .into_iter()
-            .filter(|provider| provider_refresh_due(&self.config, &self.state, *provider))
-            .collect::<Vec<_>>();
-        tasks.extend(
-            due_providers
-                .into_iter()
-                .map(|provider| self.schedule_provider_refresh(provider, false, None))
-                .filter(|task| task.units() > 0),
-        );
-        if tasks.is_empty() {
-            Task::none()
-        } else {
-            self.persist_runtime_if_owner("automatic_refresh_started");
-            Task::batch(tasks)
-        }
-    }
-
     fn handle_refresh_now(&mut self) -> Task<Message> {
         let requested_provider_count = ProviderId::ALL
             .into_iter()
@@ -768,24 +724,6 @@ impl AppModel {
         self.handle_shared_control_update(shared_control)
     }
 
-    fn handle_shared_control_update(
-        &mut self,
-        shared_control: SharedControlState,
-    ) -> Task<Message> {
-        if shared_control.generation <= self.shared_control.generation {
-            return Task::none();
-        }
-        tracing::info!(
-            process_id = %self.process_info.id,
-            owner_status = if self.refresh_owner.is_some() { "owner" } else { "non_owner" },
-            generation = shared_control.generation,
-            request_count = shared_control.requests.len(),
-            "shared control observed"
-        );
-        self.shared_control = shared_control;
-        self.schedule_shared_control_refreshes()
-    }
-
     fn handle_provider_account_statuses_refreshed(
         &mut self,
         provider: ProviderId,
@@ -805,172 +743,6 @@ impl AppModel {
         self.sync_panel_suggested_bounds();
         self.persist_runtime_if_owner("account_status_refresh");
     }
-
-    fn schedule_shared_control_refreshes(&mut self) -> Task<Message> {
-        if self.refresh_owner.is_none() {
-            return Task::none();
-        }
-        let mut consumed_requests = Vec::new();
-        let tasks = self
-            .shared_control
-            .requests
-            .clone()
-            .into_iter()
-            .filter_map(|request| {
-                let provider = request.provider;
-                if !self
-                    .state
-                    .provider(provider)
-                    .is_some_and(|entry| entry.enabled)
-                {
-                    consumed_requests.push(request);
-                    return None;
-                }
-                if self
-                    .refresh_batches
-                    .iter()
-                    .any(|batch| batch.provider == provider)
-                {
-                    return None;
-                }
-                let force = matches!(
-                    request.reason,
-                    RefreshRequestReason::User | RefreshRequestReason::AccountAction
-                );
-                let adoption_pending = self.config.selected_account_ids(provider).is_empty()
-                    && !eligible_refresh_account_ids(&self.config, provider, &self.state, force)
-                        .is_empty();
-                let task = self.schedule_provider_refresh(provider, force, Some(request.clone()));
-                if task.units() > 0 {
-                    Some(task)
-                } else {
-                    if !adoption_pending {
-                        consumed_requests.push(request);
-                    }
-                    None
-                }
-            })
-            .collect::<Vec<_>>();
-        for request in consumed_requests {
-            self.consume_shared_refresh_request_if_matches(Some(&request));
-        }
-        if tasks.is_empty() {
-            Task::none()
-        } else {
-            self.persist_runtime_if_owner("shared_refresh_started");
-            Task::batch(tasks)
-        }
-    }
-
-    fn schedule_provider_refresh(
-        &mut self,
-        provider: ProviderId,
-        force: bool,
-        request: Option<ProviderRefreshRequest>,
-    ) -> Task<Message> {
-        let Some(entry) = self.state.provider(provider) else {
-            return Task::none();
-        };
-        if !entry.enabled
-            || entry.is_refreshing
-            || self
-                .refresh_batches
-                .iter()
-                .any(|batch| batch.provider == provider)
-        {
-            return Task::none();
-        }
-        let mut account_ids =
-            eligible_refresh_account_ids(&self.config, provider, &self.state, force);
-        if account_ids.is_empty() {
-            return Task::none();
-        }
-        if self.config.selected_account_ids(provider).is_empty() {
-            let selected_id = account_ids[0].clone();
-            if !self.write_config(|config| {
-                config.selected_account_ids_mut(provider).push(selected_id);
-            }) {
-                return Task::none();
-            }
-            runtime::reconcile_provider(&self.config, &self.detection, &mut self.state, provider);
-            account_ids = eligible_refresh_account_ids(&self.config, provider, &self.state, force);
-            if account_ids.is_empty() {
-                return Task::none();
-            }
-        }
-        let flagged_ids =
-            eligible_flagged_refresh_account_ids(&self.config, provider, &self.state, force);
-        if !self.state.provider(provider).is_some_and(|entry| {
-            entry.account_status == AccountSelectionStatus::Ready || !flagged_ids.is_empty()
-        }) {
-            return Task::none();
-        }
-        let token = self.next_refresh_batch_token;
-        self.next_refresh_batch_token = self.next_refresh_batch_token.wrapping_add(1).max(1);
-        let Some(started_at) = self.state.begin_provider_refresh(provider) else {
-            return Task::none();
-        };
-        self.refresh_batches.push(ProviderRefreshBatch {
-            provider,
-            token,
-            started_at,
-            pending_account_ids: account_ids.clone(),
-            request,
-        });
-        let process = self.refresh_task_process();
-        refresh_provider_task_for_process(
-            &self.config,
-            &mut self.state,
-            provider,
-            Some(process),
-            force,
-            token,
-            account_ids,
-        )
-    }
-
-    fn terminate_refresh_batch(&mut self, provider: ProviderId) -> Task<Message> {
-        let Some(batch_index) = self
-            .refresh_batches
-            .iter()
-            .position(|batch| batch.provider == provider)
-        else {
-            return Task::none();
-        };
-        let batch = self.refresh_batches.remove(batch_index);
-        self.state.finish_provider_refresh(provider);
-        self.consume_shared_refresh_request_if_matches(batch.request.as_ref());
-        self.schedule_shared_control_refreshes()
-    }
-
-    fn consume_shared_refresh_request_if_matches(
-        &mut self,
-        request: Option<&ProviderRefreshRequest>,
-    ) {
-        let Some(request) = request else {
-            return;
-        };
-        if self
-            .shared_control
-            .requests
-            .iter()
-            .any(|current| current == request)
-        {
-            self.consume_shared_refresh_request(request.provider);
-        }
-    }
-
-    fn restore_refresh_batch_markers(&self, state: &mut AppState) {
-        if self.refresh_owner.is_none() {
-            return;
-        }
-        for batch in &self.refresh_batches {
-            if let Some(provider) = state.provider_mut(batch.provider) {
-                provider.is_refreshing = true;
-                provider.refresh_started_at = Some(batch.started_at);
-            }
-        }
-    }
 }
 
 fn startup_task(
@@ -989,41 +761,6 @@ fn startup_task(
             cursor_status_task,
             ownership_task,
         ])
-    }
-}
-
-#[cfg(test)]
-#[derive(Default)]
-struct SharedRefreshEvaluationLog {
-    user_request_count: usize,
-    account_action_request_count: usize,
-    provider_selected_request_count: usize,
-    requesters: Vec<String>,
-}
-
-#[cfg(test)]
-impl SharedRefreshEvaluationLog {
-    fn from_requests(shared_control: &SharedControlState) -> Self {
-        let mut summary = Self::default();
-        for request in &shared_control.requests {
-            if !summary.requesters.contains(&request.requesting_process_id) {
-                summary
-                    .requesters
-                    .push(request.requesting_process_id.clone());
-            }
-            match request.reason {
-                RefreshRequestReason::User => summary.user_request_count += 1,
-                RefreshRequestReason::AccountAction => summary.account_action_request_count += 1,
-                RefreshRequestReason::ProviderSelected => {
-                    summary.provider_selected_request_count += 1
-                }
-            }
-        }
-        summary
-    }
-
-    fn requesters(&self) -> String {
-        self.requesters.join(",")
     }
 }
 

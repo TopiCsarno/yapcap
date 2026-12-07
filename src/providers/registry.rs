@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use crate::config::Config;
+use crate::config::{Config, dedupe_account_ids};
 use crate::model::{AppState, ProviderAccountRuntimeState, ProviderId, UsageSnapshot};
 use crate::providers::adapters::adapter;
 use crate::providers::interface::{
@@ -37,6 +37,7 @@ pub fn startup_sync(config: &mut Config) -> bool {
     let mut changed = false;
     for provider in ProviderId::ALL {
         changed |= adapter(provider).sync_managed_accounts(config);
+        changed |= sync_panel_ids_with_discoveries(config, provider);
     }
     changed
 }
@@ -103,13 +104,30 @@ pub fn sync_selected_ids_with_discoveries(config: &mut Config, provider: Provide
     }
 }
 
-pub fn sync_panel_ids_with_discoveries(config: &mut Config, provider: ProviderId) {
+pub fn sync_panel_ids_with_discoveries(config: &mut Config, provider: ProviderId) -> bool {
+    if config.panel_account_ids(provider).is_empty() {
+        return false;
+    }
     let valid: Vec<String> = discover_accounts(provider, config)
         .into_iter()
         .map(|a| a.account_id)
         .collect();
     let ids = config.panel_account_ids_mut(provider);
+    let original_len = ids.len();
     ids.retain(|id| valid.contains(id));
+    let pruned = ids.len() != original_len;
+    dedupe_account_ids(ids) || pruned
+}
+
+pub fn panel_account_count(provider: ProviderId, config: &Config) -> usize {
+    let flagged = config.panel_account_ids(provider);
+    if flagged.is_empty() {
+        return 0;
+    }
+    discover_accounts(provider, config)
+        .iter()
+        .filter(|account| flagged.contains(&account.account_id))
+        .count()
 }
 
 pub async fn fetch_account(

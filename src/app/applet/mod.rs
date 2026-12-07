@@ -66,7 +66,7 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
         .filter(|&provider| {
             crate::provider_enablement::provider_enabled(&config, &detection, provider)
         })
-        .map(|provider| config.panel_account_ids(provider).len())
+        .map(|provider| crate::providers::registry::panel_account_count(provider, &config))
         .sum();
     let (width, height) =
         cells::panel_cells_size(&preview_core, config.panel_icon_style, cell_count);

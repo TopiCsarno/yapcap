@@ -434,23 +434,6 @@ pub fn reconcile_state(
     detection: &crate::detection::DetectionSnapshot,
     state: &mut AppState,
 ) {
-    reconcile_state_with_refresh(config, detection, state, true);
-}
-
-pub fn reconcile_shared_state(
-    config: &Config,
-    detection: &crate::detection::DetectionSnapshot,
-    state: &mut AppState,
-) {
-    reconcile_state_with_refresh(config, detection, state, true);
-}
-
-fn reconcile_state_with_refresh(
-    config: &Config,
-    detection: &crate::detection::DetectionSnapshot,
-    state: &mut AppState,
-    preserve_refreshing: bool,
-) {
     ensure_provider_states(state);
     for provider in ProviderId::ALL {
         providers::registry::reconcile_provider_accounts(provider, config, state);
@@ -458,10 +441,6 @@ fn reconcile_state_with_refresh(
     for provider in &mut state.providers {
         provider.enabled =
             crate::provider_enablement::provider_enabled(config, detection, provider.provider);
-        if !preserve_refreshing {
-            provider.is_refreshing = false;
-            provider.refresh_started_at = None;
-        }
         if !provider.enabled {
             provider.account_status = AccountSelectionStatus::Unavailable;
             provider.selected_account_ids = Vec::new();
@@ -469,6 +448,14 @@ fn reconcile_state_with_refresh(
             provider.refresh_started_at = None;
         }
     }
+}
+
+pub fn reconcile_shared_state(
+    config: &Config,
+    detection: &crate::detection::DetectionSnapshot,
+    state: &mut AppState,
+) {
+    reconcile_state(config, detection, state);
 }
 
 pub fn reconcile_provider(
@@ -484,6 +471,8 @@ pub fn reconcile_provider(
         if !entry.enabled {
             entry.account_status = AccountSelectionStatus::Unavailable;
             entry.selected_account_ids = Vec::new();
+            entry.is_refreshing = false;
+            entry.refresh_started_at = None;
         }
     }
 }
@@ -694,6 +683,30 @@ mod tests {
         );
 
         assert!(state.provider(ProviderId::Codex).unwrap().is_refreshing);
+    }
+
+    #[test]
+    fn reconcile_provider_clears_refreshing_marker_when_provider_is_disabled() {
+        let config = Config {
+            codex_enablement: crate::config::ProviderEnablement::Disabled,
+            ..Config::default()
+        };
+        let mut state = AppState::empty();
+        let codex = state.provider_mut(ProviderId::Codex).unwrap();
+        codex.is_refreshing = true;
+        codex.refresh_started_at = Some(Utc::now());
+
+        reconcile_provider(
+            &config,
+            &crate::detection::DetectionSnapshot::default(),
+            &mut state,
+            ProviderId::Codex,
+        );
+
+        let codex = state.provider(ProviderId::Codex).unwrap();
+        assert!(!codex.enabled);
+        assert!(!codex.is_refreshing);
+        assert!(codex.refresh_started_at.is_none());
     }
 
     #[test]

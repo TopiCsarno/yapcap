@@ -223,7 +223,7 @@ impl AppModel {
     }
 
     fn request_refresh_for_selected_provider(&mut self, provider: ProviderId) -> Task<Message> {
-        if !super::provider_refresh_due(&self.config, &self.state, provider) {
+        if !super::refresh::provider_refresh_due(&self.config, &self.state, provider) {
             return Task::none();
         }
         self.request_provider_refresh(provider, RefreshRequestReason::ProviderSelected)

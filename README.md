@@ -191,8 +191,9 @@ To show accounts in the COSMIC panel, open **Settings → Accounts** and enable
 marked account appears as a compact cell beside the others. Panel visibility
 is separate from the active account radio selection: the radio selection
 controls the active account and popup, while the per-account toggle controls
-which accounts appear in the panel. If no accounts are selected, the panel
-shows the YapCap app icon.
+which accounts appear in the panel. If no accounts are marked for panel
+display, the panel shows the YapCap app icon. Disabling a provider clears its
+panel marks, and re-enabling it does not restore them.
 
 Codex, Claude, Cursor, Antigravity, and Gemini keep at most one account per provider identity. Copilot keeps at most one account per GitHub numeric user id and displays the current GitHub username. Minimax, Z.AI, Kimi, and OpenCode Go use unique user-provided labels and reject duplicate API keys.
 

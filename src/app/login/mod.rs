@@ -2,8 +2,9 @@ mod flows;
 mod legacy;
 
 pub(crate) use flows::{
-    AntigravityLoginFlow, ClaudeLoginFlow, CodexLoginFlow, CopilotLoginFlow, GeminiLoginFlow,
-    GrokLoginFlow, KimiLoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow, ZaiLoginFlow,
+    AntigravityLoginFlow, ClaudeLoginFlow, CodexLoginFlow, CommandCodeLoginFlow, CopilotLoginFlow,
+    GeminiLoginFlow, GrokLoginFlow, KimiLoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow,
+    ZaiLoginFlow,
 };
 
 use super::{
@@ -12,7 +13,6 @@ use super::{
     OpenCodeGoLoginEvent, ProviderId, Task, runtime,
 };
 use crate::providers::registry;
-use crate::shared_state::RefreshRequestReason;
 
 pub(crate) trait LoginFlow: Sized {
     type State: Clone;
@@ -159,7 +159,7 @@ fn apply_login_success(
     runtime::reconcile_provider(&app.config, &app.detection, &mut app.state, provider);
     runtime::mark_account_reauthenticated(&mut app.state, provider, &account_id);
     app.sync_panel_suggested_bounds();
-    app.request_provider_refresh(provider, RefreshRequestReason::AccountAction)
+    app.request_provider_refresh_after_reauth(provider, account_id)
 }
 
 pub(super) fn apply_login_success_checked(
@@ -182,7 +182,7 @@ pub(super) fn apply_login_success_checked(
     runtime::reconcile_provider(&app.config, &app.detection, &mut app.state, provider);
     runtime::mark_account_reauthenticated(&mut app.state, provider, &account_id);
     app.sync_panel_suggested_bounds();
-    Ok(app.request_provider_refresh(provider, RefreshRequestReason::AccountAction))
+    Ok(app.request_provider_refresh_after_reauth(provider, account_id))
 }
 
 fn log_login_failed(process_id: &str, provider: ProviderId, flow_id: &str, error: &str) {
@@ -265,6 +265,7 @@ pub(crate) enum LoginEventKind {
     OpenCodeGo(OpenCodeGoLoginEvent),
     Grok(GrokLoginEvent),
     Zai(crate::providers::zai::login::ZaiLoginEvent),
+    CommandCode(crate::providers::command_code::login::CommandCodeLoginEvent),
 }
 
 #[cfg(test)]

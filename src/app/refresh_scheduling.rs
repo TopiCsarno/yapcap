@@ -78,6 +78,11 @@ impl AppModel {
             "shared control observed"
         );
         self.shared_control = shared_control;
+        if self.refresh_owner.is_some()
+            && apply_requested_reauthentications(&mut self.state, &self.shared_control)
+        {
+            self.persist_runtime_if_owner("shared_reauthentication_applied");
+        }
         self.schedule_shared_control_refreshes()
     }
 
@@ -286,4 +291,17 @@ impl AppModel {
             }
         }
     }
+}
+
+fn apply_requested_reauthentications(
+    state: &mut AppState,
+    shared_control: &SharedControlState,
+) -> bool {
+    let mut applied = false;
+    for request in &shared_control.requests {
+        for account_id in &request.reauthenticated_account_ids {
+            applied |= runtime::mark_account_reauthenticated(state, request.provider, account_id);
+        }
+    }
+    applied
 }

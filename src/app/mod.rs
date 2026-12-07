@@ -8,6 +8,8 @@ use self::login::LoginFlow;
 mod popup_view;
 mod provider_actions;
 mod provider_assets;
+#[cfg(test)]
+mod reauth_sync_tests;
 mod refresh;
 mod refresh_scheduling;
 mod session;
@@ -38,6 +40,7 @@ use crate::providers::antigravity::{
 };
 use crate::providers::claude::{self, ClaudeLoginEvent, ClaudeLoginState, ClaudeLoginStatus};
 use crate::providers::codex::{self, CodexLoginEvent, CodexLoginState, CodexLoginStatus};
+use crate::providers::command_code::login::CommandCodeLoginState;
 use crate::providers::copilot::{self, CopilotLoginEvent, CopilotLoginState, CopilotLoginStatus};
 use crate::providers::cursor::{self, CursorScanResult, CursorScanState};
 use crate::providers::gemini::{self, GeminiLoginEvent, GeminiLoginState, GeminiLoginStatus};
@@ -136,6 +139,8 @@ pub struct AppModel {
     pub grok_login_handle: Option<Handle>,
     zai_login: Option<ZaiLoginState>,
     zai_login_handle: Option<Handle>,
+    command_code_login: Option<CommandCodeLoginState>,
+    command_code_login_handle: Option<Handle>,
 }
 
 impl Drop for AppModel {
@@ -324,6 +329,8 @@ impl cosmic::Application for AppModel {
             grok_login_handle: None,
             zai_login: None,
             zai_login_handle: None,
+            command_code_login: None,
+            command_code_login_handle: None,
         };
         tracing::info!(
             pid = app.process_info.pid,
@@ -398,6 +405,7 @@ impl cosmic::Application for AppModel {
                 opencode_go: self.opencode_go_login.as_ref(),
                 grok: self.grok_login.as_ref(),
                 zai: self.zai_login.as_ref(),
+                command_code: self.command_code_login.as_ref(),
             },
             popup_view::DetailSelection {
                 provider: self.selected_provider,
@@ -605,6 +613,9 @@ impl AppModel {
                     (ProviderId::Zai, login::LoginEventKind::Zai(event)) => {
                         login::ZaiLoginFlow::on_event(self, event)
                     }
+                    (ProviderId::CommandCode, login::LoginEventKind::CommandCode(event)) => {
+                        login::CommandCodeLoginFlow::on_event(self, event)
+                    }
                     _ => Task::none(),
                 });
             }
@@ -779,6 +790,7 @@ fn shared_control_with_user_refresh_requests(
             reason: RefreshRequestReason::User,
             requested_at: Utc::now(),
             requesting_process_id: process_id.to_string(),
+            reauthenticated_account_ids: Vec::new(),
         });
     }
     next

@@ -20,6 +20,7 @@ impl Config {
             ProviderId::Antigravity => &self.panel_antigravity_account_ids,
             ProviderId::OpenCodeGo => &self.panel_opencode_go_account_ids,
             ProviderId::Grok => &self.panel_grok_account_ids,
+            ProviderId::CommandCode => &self.panel_command_code_account_ids,
         }
     }
 
@@ -36,6 +37,7 @@ impl Config {
             ProviderId::Antigravity => &mut self.panel_antigravity_account_ids,
             ProviderId::OpenCodeGo => &mut self.panel_opencode_go_account_ids,
             ProviderId::Grok => &mut self.panel_grok_account_ids,
+            ProviderId::CommandCode => &mut self.panel_command_code_account_ids,
         }
     }
 }
@@ -80,6 +82,7 @@ pub(super) fn panel_account_ids_key(provider: ProviderId) -> &'static str {
         ProviderId::Antigravity => "panel_antigravity_account_ids",
         ProviderId::OpenCodeGo => "panel_opencode_go_account_ids",
         ProviderId::Grok => "panel_grok_account_ids",
+        ProviderId::CommandCode => "panel_command_code_account_ids",
     }
 }
 

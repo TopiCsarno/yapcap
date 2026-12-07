@@ -1500,6 +1500,7 @@ fn delete_account_requests_refresh_for_all_providers() {
                     .map(|id| crate::config::ManagedCommandCodeAccountConfig {
                         id: id.to_string(),
                         label: id.to_string(),
+                        provider_account_id: None,
                         created_at: now,
                         updated_at: now,
                         last_authenticated_at: Some(now),

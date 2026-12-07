@@ -41,7 +41,7 @@ pub(crate) fn import_key_at(path: &Path) -> Result<String, String> {
         #[serde(rename = "apiKey")]
         api_key: String,
     }
-    let metadata = std::fs::symlink_metadata(path)
+    let metadata = std::fs::metadata(path)
         .map_err(|_| "No Command Code CLI login found; run command-code login first".to_string())?;
     if !metadata.is_file() || metadata.len() > 65_536 {
         return Err("Command Code CLI credentials could not be read".to_string());

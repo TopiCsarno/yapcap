@@ -472,6 +472,8 @@ pub struct ManagedOpenCodeGoAccountConfig {
 pub struct ManagedCommandCodeAccountConfig {
     pub id: String,
     pub label: String,
+    #[serde(default)]
+    pub provider_account_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub last_authenticated_at: Option<DateTime<Utc>>,

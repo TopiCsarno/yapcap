@@ -48,6 +48,7 @@ pub enum CommandCodeLoginEvent {
 pub struct CommandCodeLoginSuccess {
     api_key: String,
     label: String,
+    provider_account_id: Option<String>,
 }
 
 pub(crate) enum LoginSource {
@@ -160,12 +161,16 @@ async fn validate(api_key: String) -> Result<CommandCodeLoginSuccess, String> {
     let snapshot = super::fetch_key(&api_key)
         .await
         .map_err(|error| error.to_string())?;
-    let label = snapshot
-        .identity
+    let identity = snapshot.identity;
+    let label = identity
         .display_name
-        .or(snapshot.identity.email)
+        .or(identity.email)
         .unwrap_or_else(|| "Command Code".to_string());
-    Ok(CommandCodeLoginSuccess { api_key, label })
+    Ok(CommandCodeLoginSuccess {
+        api_key,
+        label,
+        provider_account_id: identity.account_id,
+    })
 }
 
 pub(crate) fn commit(
@@ -181,13 +186,8 @@ pub(crate) fn commit(
     {
         return Err("Command Code account no longer exists".to_string());
     }
-    if config.command_code_managed_accounts.iter().any(|existing| {
-        existing.id != state.account_id
-            && account::load_key(&existing.id)
-                .ok()
-                .is_some_and(|key| key == success.api_key)
-    }) {
-        return Err("This Command Code API key is already saved".to_string());
+    if is_duplicate(config, state, &success) {
+        return Err("This Command Code account is already saved".to_string());
     }
     account::write_key(&state.account_id, &success.api_key)?;
     let now = Utc::now();
@@ -198,9 +198,25 @@ pub(crate) fn commit(
         } else {
             state.label.trim().to_string()
         },
+        provider_account_id: success.provider_account_id,
         created_at: state.created_at,
         updated_at: now,
         last_authenticated_at: Some(now),
+    })
+}
+
+fn is_duplicate(
+    config: &Config,
+    state: &CommandCodeLoginState,
+    success: &CommandCodeLoginSuccess,
+) -> bool {
+    config.command_code_managed_accounts.iter().any(|existing| {
+        existing.id != state.account_id
+            && (success.provider_account_id.is_some()
+                && existing.provider_account_id == success.provider_account_id
+                || account::load_key(&existing.id)
+                    .ok()
+                    .is_some_and(|key| key == success.api_key))
     })
 }
 

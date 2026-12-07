@@ -3,7 +3,10 @@
 use super::callback;
 use std::io::Read;
 use std::time::Duration;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::task::JoinSet;
+
+const CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(super) struct BrowserLogin {
     listener: TcpListener,
@@ -44,26 +47,44 @@ impl BrowserLogin {
     }
 
     async fn receive(self, completion_timeout: Duration) -> Result<String, String> {
-        let mut pending = None;
+        let mut connections = JoinSet::new();
+        let mut pending: Option<(String, tokio::time::Instant)> = None;
         loop {
-            let next = next_callback(&self.listener, &self.state, pending.is_some());
-            let action = if let Some((_, deadline)) = &pending {
-                match tokio::time::timeout_at(*deadline, next).await {
-                    Ok(result) => result?,
-                    Err(_) => return completed_key(pending),
+            let deadline = pending.as_ref().map(|(_, deadline)| *deadline);
+            let action = tokio::select! {
+                biased;
+                Some(joined) = connections.join_next() => {
+                    joined.unwrap_or(Ok(callback::CallbackAction::Ignored))?
                 }
-            } else {
-                next.await?
+                accepted = self.listener.accept() => {
+                    let (stream, _) = accepted
+                        .map_err(|_| "Could not receive browser callback".to_string())?;
+                    connections.spawn(handle_connection(
+                        stream,
+                        self.state.clone(),
+                        pending.is_some(),
+                    ));
+                    continue;
+                }
+                () = wait_until(deadline) => return completed_key(pending),
             };
             match action {
                 callback::CallbackAction::Ignored => {}
                 callback::CallbackAction::Credential(key) => return Ok(key),
-                callback::CallbackAction::Redirect(key) => {
+                callback::CallbackAction::Redirect(key) if pending.is_none() => {
                     pending = Some((key, tokio::time::Instant::now() + completion_timeout));
                 }
+                callback::CallbackAction::Redirect(_) => {}
                 callback::CallbackAction::Complete => return completed_key(pending),
             }
         }
+    }
+}
+
+async fn wait_until(deadline: Option<tokio::time::Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline).await,
+        None => std::future::pending().await,
     }
 }
 
@@ -85,18 +106,14 @@ async fn listener() -> Result<TcpListener, String> {
     })
 }
 
-async fn next_callback(
-    listener: &TcpListener,
-    state: &str,
+async fn handle_connection(
+    mut stream: TcpStream,
+    state: String,
     can_complete: bool,
 ) -> Result<callback::CallbackAction, String> {
-    let (mut stream, _) = listener
-        .accept()
-        .await
-        .map_err(|_| "Could not receive browser callback".to_string())?;
     tokio::time::timeout(
-        Duration::from_secs(5),
-        callback::handle(&mut stream, state, can_complete),
+        CONNECTION_TIMEOUT,
+        callback::handle(&mut stream, &state, can_complete),
     )
     .await
     .unwrap_or(Ok(callback::CallbackAction::Ignored))

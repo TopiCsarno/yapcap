@@ -103,10 +103,13 @@ fn panel_cells_follow_provider_and_account_order_not_flag_order() {
     let mut state = AppState::empty();
     let mut config = Config::default();
     for provider in ProviderId::ALL.into_iter().rev() {
+        let Some(panel_ids) = config.panel_account_ids_mut(provider) else {
+            continue;
+        };
         for id in ["second", "first"] {
             state.upsert_account(ProviderAccountRuntimeState::empty(provider, id, id));
         }
-        *config.panel_account_ids_mut(provider) = vec![
+        *panel_ids = vec![
             "first".to_string(),
             "unknown".to_string(),
             "second".to_string(),
@@ -121,6 +124,7 @@ fn panel_cells_follow_provider_and_account_order_not_flag_order() {
         .collect::<Vec<_>>();
     let expected = ProviderId::ALL
         .into_iter()
+        .filter(|provider| *provider != ProviderId::Arizona)
         .flat_map(|provider| [(provider, "second"), (provider, "first")])
         .collect::<Vec<_>>();
     assert_eq!(identities, expected);

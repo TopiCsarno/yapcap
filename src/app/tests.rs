@@ -110,12 +110,13 @@ fn non_owner_refresh_now_writes_shared_control_requests_without_refreshing() {
     let task = app.handle_message(Message::RefreshNow);
 
     assert_eq!(task.units(), 0);
-    assert_eq!(app.shared_control.requests.len(), ProviderId::ALL.len());
+    assert_eq!(app.shared_control.requests.len(), ProviderId::ALL.len() - 1);
     assert!(
         app.shared_control
             .requests
             .iter()
-            .all(|request| request.reason == RefreshRequestReason::User)
+            .all(|request| request.reason == RefreshRequestReason::User
+                && request.provider != ProviderId::Arizona)
     );
     assert!(!app.state.provider(ProviderId::Codex).unwrap().is_refreshing);
 }
@@ -905,6 +906,59 @@ fn applet_button_size_uses_panel_icon_style() {
 }
 
 #[test]
+fn arizona_provider_can_be_enabled_and_display_a_manual_refresh_without_managed_accounts() {
+    let mut app = test_app(None);
+    for provider in &mut app.state.providers {
+        provider.enabled = false;
+    }
+
+    assert_eq!(app.handle_message(Message::RefreshArizona).units(), 0);
+    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Arizona, true));
+    assert_eq!(app.selected_provider, ProviderId::Arizona);
+    assert_ne!(
+        panel_button_size(&app.core, &app.state, &app.config),
+        applet_fallback_button_size(&app.core),
+    );
+    assert!(app.state.accounts_for(ProviderId::Arizona).is_empty());
+    assert!(app.handle_message(Message::RefreshArizona).units() > 0);
+    assert!(app.arizona_dashboard.waiting);
+    assert_eq!(app.handle_message(Message::RefreshArizona).units(), 0);
+    let _ = app.handle_message(Message::CancelArizonaRefresh);
+    assert!(app.arizona_dashboard.cancel.is_none());
+    let _ = app.handle_message(Message::ArizonaRefreshFinished(Err(
+        super::arizona::RefreshError::Cancelled,
+    )));
+    assert!(!app.arizona_dashboard.waiting);
+    assert!(app.arizona_dashboard.error.is_none());
+    assert!(app.handle_message(Message::RefreshArizona).units() > 0);
+
+    let _ = app.handle_message(Message::ArizonaRefreshFinished(Ok(super::arizona::Usage {
+        used_cents: 2500,
+        allowance_cents: 20000,
+    })));
+    assert!(!app.arizona_dashboard.waiting);
+    assert_eq!(
+        app.arizona_dashboard.panel_percent(UsageAmountFormat::Used),
+        Some(12.5)
+    );
+    assert_eq!(
+        app.arizona_dashboard.panel_percent(UsageAmountFormat::Left),
+        Some(87.5)
+    );
+    assert!(!super::refresh::provider_refresh_due(
+        &app.config,
+        &app.state,
+        ProviderId::Arizona
+    ));
+
+    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Arizona, false));
+    assert_eq!(
+        panel_button_size(&app.core, &app.state, &app.config),
+        applet_fallback_button_size(&app.core),
+    );
+}
+
+#[test]
 fn applet_fallback_button_size_is_icon_only() {
     let core = cosmic::Core::default();
     let (suggested_w, suggested_h) = core.applet.suggested_size(false);
@@ -1101,6 +1155,7 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
         provider_viewport_offset: 0,
         popup_route: PopupRoute::ProviderDetail,
         update_status: UpdateStatus::Unchecked,
+        arizona_dashboard: Default::default(),
         launch_mode: LaunchMode::Standalone,
         shared_control: SharedControlState::default(),
         process_info: ProcessInfo {
@@ -1507,7 +1562,7 @@ fn delete_account_requests_refresh_for_all_providers() {
                 app.config.selected_command_code_account_ids = vec![keep_id.to_string()];
                 "remove".to_string()
             }
-            ProviderId::OpenCodeGo | ProviderId::Grok => continue,
+            ProviderId::OpenCodeGo | ProviderId::Grok | ProviderId::Arizona => continue,
         };
 
         let _task = app.delete_account(provider, &remove_account_id);

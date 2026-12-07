@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+mod arizona;
 mod badges;
 mod detail;
 mod settings;
@@ -14,7 +15,7 @@ use self::settings::{
     about_view, general_settings_view, manage_providers_view, provider_settings_view,
 };
 use super::provider_assets::{provider_icon_handle, provider_icon_variant};
-use crate::app::{Message, PopupRoute};
+use crate::app::{AppModel, Message, PopupRoute};
 use crate::config::{Config, PanelIconStyle, ResetTimeFormat, UsageAmountFormat};
 use crate::detection::DetectionSnapshot;
 use crate::fl;
@@ -69,18 +70,17 @@ pub struct DetailSelection {
     pub provider_viewport_offset: usize,
 }
 
-pub fn popup_content<'a>(
-    state: &'a AppState,
-    config: &'a Config,
-    detection: &'a DetectionSnapshot,
+pub(super) fn popup_content<'a>(
+    app: &'a AppModel,
     logins: ProviderLoginStates<'a>,
     selection: DetailSelection,
-    route: &'a PopupRoute,
-    update_status: &'a UpdateStatus,
 ) -> Element<'a, Message> {
+    let state = &app.state;
+    let route = &app.popup_route;
     let empty_state = popup_empty_state_active(state);
 
-    let header = popup_header(route, empty_state, update_status);
+    let show_refresh = !empty_state && app.selected_provider != ProviderId::Arizona;
+    let header = popup_header(route, show_refresh, &app.update_status);
 
     let nav_row: Option<Element<'_, Message>> = match route {
         PopupRoute::ProviderDetail if empty_state => None,
@@ -97,15 +97,7 @@ pub fn popup_content<'a>(
         | PopupRoute::About => None,
     };
 
-    let body = popup_body_view(
-        state,
-        config,
-        detection,
-        logins,
-        selection,
-        route,
-        update_status,
-    );
+    let body = popup_body_view(app, logins, selection);
 
     let body = popup_body_container(route, body);
     let body_panel: Element<'_, Message> = container(panel(body)).width(Length::Fill).into();
@@ -128,16 +120,16 @@ pub fn popup_content<'a>(
 }
 
 fn popup_body_view<'a>(
-    state: &'a AppState,
-    config: &'a Config,
-    detection: &'a DetectionSnapshot,
+    app: &'a AppModel,
     logins: ProviderLoginStates<'a>,
     selection: DetailSelection,
-    route: &'a PopupRoute,
-    update_status: &'a UpdateStatus,
 ) -> Element<'a, Message> {
-    match route {
+    let (state, config, detection) = (&app.state, &app.config, &app.detection);
+    match app.popup_route {
         PopupRoute::ProviderDetail if popup_empty_state_active(state) => empty_state_view(),
+        PopupRoute::ProviderDetail if selection.provider == ProviderId::Arizona => {
+            arizona::provider_view(&app.arizona_dashboard)
+        }
         PopupRoute::ProviderDetail => selected_provider_view(
             selected_state(state, selection.provider),
             state,
@@ -148,9 +140,9 @@ fn popup_body_view<'a>(
         PopupRoute::Settings => general_settings_view(config),
         PopupRoute::ManageProviders => manage_providers_view(state),
         PopupRoute::ManageAccounts(id) => {
-            provider_settings_view(state, config, detection, logins, *id)
+            provider_settings_view(state, config, detection, logins, id)
         }
-        PopupRoute::About => about_view(update_status),
+        PopupRoute::About => about_view(&app.update_status),
     }
 }
 
@@ -235,7 +227,7 @@ fn panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
 
 fn popup_header(
     route: &PopupRoute,
-    empty_state: bool,
+    show_refresh: bool,
     update_status: &UpdateStatus,
 ) -> Element<'static, Message> {
     if !matches!(route, PopupRoute::ProviderDetail) {
@@ -288,7 +280,7 @@ fn popup_header(
     ]
     .spacing(7)
     .align_y(Alignment::Center);
-    if !empty_state {
+    if show_refresh {
         actions = actions.push(widget::tooltip::tooltip(
             header_icon_button("view-refresh-symbolic", Message::RefreshNow, false),
             widget::text(fl!("refresh-now")).size(12),

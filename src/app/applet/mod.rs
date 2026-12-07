@@ -67,7 +67,15 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
             crate::provider_enablement::provider_enabled(&config, &detection, provider)
         })
         .map(|provider| crate::providers::registry::panel_account_count(provider, &config))
-        .sum();
+        .sum::<usize>()
+        + usize::from(
+            config.selected_provider == ProviderId::Arizona
+                && crate::provider_enablement::provider_enabled(
+                    &config,
+                    &detection,
+                    ProviderId::Arizona,
+                ),
+        );
     let (width, height) =
         cells::panel_cells_size(&preview_core, config.panel_icon_style, cell_count);
 
@@ -89,6 +97,7 @@ pub(crate) fn applet_settings() -> cosmic::app::Settings {
 fn applet_indicator<'a>(
     provider: ProviderId,
     layout: AppletBarLayout,
+    percent: Option<f32>,
     style: PanelIconStyle,
     core: &cosmic::Core,
 ) -> Element<'a, Message> {
@@ -98,7 +107,7 @@ fn applet_indicator<'a>(
     let logo_size = f32::from(logo_size_px);
     let bar_width = applet_bar_width(suggested_w, suggested_h);
     let bars = applet_bar_column(layout, bar_width);
-    let percent = account_percent(layout);
+    let percent = account_percent(percent);
 
     match style {
         PanelIconStyle::LogoAndBars => {
@@ -244,8 +253,9 @@ fn applet_bar_column(layout: AppletBarLayout, bar_width: f32) -> Element<'static
         .into()
 }
 
-fn account_percent(layout: AppletBarLayout) -> Element<'static, Message> {
-    widget::container(widget::text(applet_percent_text(layout.primary)).size(13))
+fn account_percent(percent: Option<f32>) -> Element<'static, Message> {
+    let text = percent.map_or_else(|| "—".to_string(), applet_percent_text);
+    widget::container(widget::text(text).size(13))
         .width(Length::Fixed(applet_percent_cell_width()))
         .align_x(applet_percent_cell_alignment())
         .into()

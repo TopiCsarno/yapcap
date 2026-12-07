@@ -56,6 +56,7 @@ fn markers(provider: ProviderId) -> &'static [Marker] {
         ProviderId::Grok => &GROK,
         ProviderId::Zai => &ZAI,
         ProviderId::CommandCode => &COMMAND_CODE,
+        ProviderId::Arizona => &[],
     }
 }
 

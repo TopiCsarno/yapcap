@@ -39,6 +39,10 @@ assets = [
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
+getrandom = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 i18n-embed-fl = "0.10"
 libc = "0.2"
 notify = "8"

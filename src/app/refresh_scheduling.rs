@@ -222,8 +222,9 @@ impl AppModel {
         if self.config.selected_account_ids(provider).is_empty() {
             let selected_id = account_ids[0].clone();
             if !self.write_config(|config| {
-                let selected = config.selected_account_ids_mut(provider);
-                if selected.is_empty() {
+                if let Some(selected) = config.selected_account_ids_mut(provider)
+                    && selected.is_empty()
+                {
                     selected.push(selected_id);
                 }
             }) {

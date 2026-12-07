@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   allowance window from the La Plateforme billing API, and optional prefill
   from `MISTRAL_API_KEY` or `$VIBE_HOME/.env`.
 
+- Added Moonshot Platform API-key support for Kimi accounts with purchased
+  credits. If Kimi Coding rejects the key or returns no usage data, YapCap
+  fetches the Moonshot credits balance and displays it in USD, including zero.
+
+### Fixed
+
+- Fixed the popup back button's text contrast in light COSMIC themes.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

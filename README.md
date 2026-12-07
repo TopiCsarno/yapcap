@@ -31,7 +31,7 @@ YapCap lives in your COSMIC panel and shows how much of your AI coding quota you
     - **GitHub Copilot** — Free chat/completions, paid premium interactions, or credits and spend for token-based billing
     - **Minimax** — API key usage tracking
     - **Z.AI Coding Plan** — global personal quota with 5-hour, weekly, and optional MCP windows
-    - **Kimi for Coding** — API key usage tracking with weekly and rate-limit windows
+    - **Kimi for Coding** — API key usage tracking with weekly and rate-limit windows, plus a USD credit balance for Moonshot Platform keys
     - **OpenCode Go** — API key usage tracking with 5-hour, weekly, and monthly windows
     - **Command Code** — extra credits and service-reported 5-hour/weekly limits with reset times
     - **Grok** — subscription usage shown as a weekly window + available prepaid credits

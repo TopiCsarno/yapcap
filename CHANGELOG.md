@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added Z.AI Coding Plan usage tracking with managed API keys, five-hour, weekly,
   and optional MCP windows, plus content-aware OpenCode key detection and prefill.
 
+### Fixed
+
+- Rate-limited refreshes no longer retry sooner than the normal backoff when
+  the provider sends `Retry-After: 0`.
+- Panel builds log only warnings to stderr, without ANSI colors, so the system
+  log gets less noise.
+
 ## [0.6.0] - 2026-09-03
 
 ### Added

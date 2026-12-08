@@ -4,6 +4,7 @@ use crate::config::paths;
 use crate::error::{LoggingError, Result};
 use chrono::{Days, NaiveDate, Utc};
 use std::fs;
+use std::io::IsTerminal;
 use std::path::Path;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::prelude::*;
@@ -20,17 +21,39 @@ pub fn init(default_level: &str) -> Result<WorkerGuard, LoggingError> {
     prune_old_logs(&paths.log_dir);
     let file_appender = tracing_appender::rolling::daily(&paths.log_dir, "yapcap.log");
     let (file_writer, guard) = tracing_appender::non_blocking(file_appender);
-    let env_filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_level));
+    let stderr_is_terminal = std::io::stderr().is_terminal();
 
     tracing_subscriber::registry()
-        .with(env_filter)
-        .with(fmt::layer().with_writer(std::io::stderr))
-        .with(fmt::layer().with_writer(file_writer).with_ansi(false))
+        .with(
+            fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_ansi(stderr_is_terminal)
+                .with_filter(env_filter(stderr_level(default_level, stderr_is_terminal))),
+        )
+        .with(
+            fmt::layer()
+                .with_writer(file_writer)
+                .with_ansi(false)
+                .with_filter(env_filter(default_level)),
+        )
         .try_init()
         .map_err(LoggingError::InitTracing)?;
 
     Ok(guard)
+}
+
+const NON_TERMINAL_STDERR_LEVEL: &str = "warn,cosmic::theme=off";
+
+fn stderr_level(default_level: &str, stderr_is_terminal: bool) -> &str {
+    if stderr_is_terminal {
+        default_level
+    } else {
+        NON_TERMINAL_STDERR_LEVEL
+    }
+}
+
+fn env_filter(default_level: &str) -> EnvFilter {
+    EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_level))
 }
 
 fn prune_old_logs(log_dir: &Path) {
@@ -80,6 +103,19 @@ mod tests {
         assert!(!dir.exists());
         fs::create_dir_all(&dir).unwrap();
         assert!(dir.exists());
+    }
+
+    #[test]
+    fn stderr_uses_default_level_in_terminal() {
+        assert_eq!(stderr_level("warn,yapcap=info", true), "warn,yapcap=info");
+    }
+
+    #[test]
+    fn stderr_only_logs_warnings_outside_terminal() {
+        assert_eq!(
+            stderr_level("warn,yapcap=info", false),
+            NON_TERMINAL_STDERR_LEVEL
+        );
     }
 
     #[test]

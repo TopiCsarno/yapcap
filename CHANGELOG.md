@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added the opt-in Arizona AI Assistant provider, with spending and allowance
   from the signed-in browser dashboard.
-- Added browser setup with separate Firefox and Chrome extension folders and
-  a cancel action for pending Arizona refreshes.
+- Opened Arizona browser setup when the provider is enabled. YapCap bundles
+  the Mozilla-signed extension for Firefox and Zen and prepares an unpacked
+  extension for Chrome. Added a cancel action for pending Arizona refreshes.
 
 - Added Command Code usage tracking with browser sign-in, API-key and explicit
   CLI-credential import accounts, five-hour and weekly quota windows, and an

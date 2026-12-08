@@ -184,8 +184,10 @@ just install
 
 1. Enable **Arizona AI Assistant** under **Manage providers**, then select its
    three-bar icon in the applet.
-2. Click **Browser setup** and install the companion extension in the browser
-   profile YapCap opens. [Browser companion setup](browser/arizona/README.md)
+2. In the browser setup page that opens, install the companion extension in
+   the profile YapCap opens. Firefox and Zen use the bundled Mozilla-signed
+   extension. Click **Browser setup** to reopen the page.
+   [Browser companion setup](browser/arizona/README.md)
 3. Click **Refresh from browser** and sign in with NetID if prompted. The popup
    shows the dashboard's spending, allowance, and time of the last successful
    refresh. The panel can show the corresponding usage bar or percentage.

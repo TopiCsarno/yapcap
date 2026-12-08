@@ -18,23 +18,13 @@
   <h1>YapCap Arizona Dashboard</h1>
   <p>Set up the extension in the browser you use for <strong>Refresh from browser</strong> in YapCap.</p>
   <section aria-labelledby="firefox">
-    <h2 id="firefox">Firefox</h2>
-    <p>For an installation that survives a restart, remove any temporary YapCap extension first. Then open <strong>Add-ons and themes</strong>, click the gear icon, and choose <strong>Install Add-on From File</strong>. Select the Mozilla-signed YapCap Arizona Dashboard <code>.xpi</code>. The bundled files below can be loaded temporarily.</p>
-    <ol>
-      <li>Paste this address into a new Firefox tab.
-        <div class="field">
-          <input aria-label="Firefox setup address" value="about:debugging#/runtime/this-firefox" readonly spellcheck="false">
-          <button type="button" aria-label="Copy Firefox setup address">Copy address</button>
-        </div>
-      </li>
-      <li>Click <strong>Load Temporary Add-on</strong> and paste this file path into the file picker.
-        <div class="field">
-          <input aria-label="Firefox extension manifest path" id="manifest-path" value="__YAPCAP_ARIZONA_FIREFOX_PATH__/manifest.json" readonly spellcheck="false">
-          <button type="button" aria-label="Copy Firefox extension manifest path">Copy path</button>
-        </div>
-      </li>
-    </ol>
-    <p>Firefox removes temporary add-ons when it restarts.</p>
+    <h2 id="firefox">Firefox and Zen</h2>
+    <p><a href="__YAPCAP_ARIZONA_XPI_NAME__">Install the Mozilla-signed extension</a> and approve the browser prompt.</p>
+    <p>If the browser saves the file, open <strong>Add-ons and themes</strong>, click the gear icon, and choose <strong>Install Add-on From File</strong>. Select the downloaded file or paste this path into the file picker.</p>
+    <div class="field">
+      <input aria-label="Signed extension path" value="__YAPCAP_ARIZONA_XPI_PATH__" readonly spellcheck="false">
+      <button type="button">Copy path</button>
+    </div>
   </section>
   <section aria-labelledby="chrome">
     <h2 id="chrome">Chrome</h2>

@@ -4,7 +4,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use super::{Message, Task};
+use super::{AppModel, Message, Task};
 
 const EXTENSION_FILES: &[(&str, &[u8])] = &[
     (
@@ -21,15 +21,20 @@ const EXTENSION_FILES: &[(&str, &[u8])] = &[
     ),
 ];
 const FIREFOX_MANIFEST: &[u8] = include_bytes!("../../browser/arizona/manifest.json");
+const SIGNED_XPI_NAME: &str = "yapcap-arizona-0.1.1.xpi";
+const SIGNED_XPI: &[u8] = include_bytes!("../../browser/arizona/yapcap-arizona-0.1.1.xpi");
 const SETUP_PAGE: &str = include_str!("../../browser/arizona/setup.html");
 
-pub(super) fn open_setup_task() -> Task<Message> {
-    Task::perform(open_setup(), |result| {
-        if let Err(error) = &result {
-            tracing::warn!(%error, "could not open Arizona browser setup");
-        }
-        cosmic::Action::App(Message::ArizonaBrowserSetupFinished(result.is_ok()))
-    })
+impl AppModel {
+    pub(super) fn open_arizona_browser_setup(&mut self) -> Task<Message> {
+        self.arizona_dashboard.setup_error = false;
+        Task::perform(open_setup(), |result| {
+            if let Err(error) = &result {
+                tracing::warn!(%error, "could not open Arizona browser setup");
+            }
+            cosmic::Action::App(Message::ArizonaBrowserSetupFinished(result.is_ok()))
+        })
+    }
 }
 
 async fn open_setup() -> io::Result<()> {
@@ -48,12 +53,13 @@ async fn open_setup() -> io::Result<()> {
 }
 
 fn write_setup(root: &Path) -> io::Result<PathBuf> {
-    let firefox = root.join("arizona");
     let chrome = root.join("arizona-chrome");
-    write_extension(&firefox, FIREFOX_MANIFEST)?;
-    write_extension(&chrome, &chrome_manifest()?)?;
+    write_chrome_extension(&chrome)?;
+    let xpi = root.join(SIGNED_XPI_NAME);
+    write_if_changed(&xpi, SIGNED_XPI)?;
     let html = SETUP_PAGE
-        .replace("__YAPCAP_ARIZONA_FIREFOX_PATH__", &escape_path(&firefox)?)
+        .replace("__YAPCAP_ARIZONA_XPI_NAME__", SIGNED_XPI_NAME)
+        .replace("__YAPCAP_ARIZONA_XPI_PATH__", &escape_path(&xpi)?)
         .replace("__YAPCAP_ARIZONA_CHROME_PATH__", &escape_path(&chrome)?);
     let page = root.join("setup.html");
     write_if_changed(&page, html.as_bytes())?;
@@ -71,12 +77,12 @@ fn chrome_manifest() -> io::Result<Vec<u8>> {
     serde_json::to_vec_pretty(&manifest).map_err(io::Error::other)
 }
 
-fn write_extension(extension: &Path, manifest: &[u8]) -> io::Result<()> {
+fn write_chrome_extension(extension: &Path) -> io::Result<()> {
     fs::create_dir_all(extension)?;
     for (name, contents) in EXTENSION_FILES {
         write_if_changed(&extension.join(name), contents)?;
     }
-    write_if_changed(&extension.join("manifest.json"), manifest)
+    write_if_changed(&extension.join("manifest.json"), &chrome_manifest()?)
 }
 
 fn escape_path(path: &Path) -> io::Result<String> {
@@ -115,10 +121,13 @@ mod tests {
         let page = write_setup(&root).unwrap();
         assert_eq!(page, root.join("setup.html"));
         let html = fs::read_to_string(page).unwrap();
-        assert!(html.contains("Browser Setup &amp; &quot;test&quot; Ł/arizona/manifest.json"));
+        let xpi = root.join(SIGNED_XPI_NAME);
+        assert_eq!(fs::read(&xpi).unwrap(), SIGNED_XPI);
+        assert!(html.contains(&format!(
+            "Browser Setup &amp; &quot;test&quot; Ł/{SIGNED_XPI_NAME}"
+        )));
         assert!(html.contains("Browser Setup &amp; &quot;test&quot; Ł/arizona-chrome"));
         assert!(!html.contains("__YAPCAP_ARIZONA_"));
-        let firefox_path = root.join("arizona/manifest.json");
         let chrome_path = root.join("arizona-chrome/manifest.json");
         let firefox: serde_json::Value = serde_json::from_slice(FIREFOX_MANIFEST).unwrap();
         let chrome: serde_json::Value =
@@ -133,18 +142,16 @@ mod tests {
         assert!(chrome.get("browser_specific_settings").is_none());
         assert_eq!(chrome["host_permissions"], firefox["host_permissions"]);
         assert_eq!(chrome["content_scripts"], firefox["content_scripts"]);
-        for directory in ["arizona", "arizona-chrome"] {
-            for (name, contents) in EXTENSION_FILES {
-                assert_eq!(
-                    fs::read(root.join(directory).join(name)).unwrap(),
-                    *contents
-                );
-            }
+        for (name, contents) in EXTENSION_FILES {
+            assert_eq!(
+                fs::read(root.join("arizona-chrome").join(name)).unwrap(),
+                *contents
+            );
         }
-        fs::write(&firefox_path, b"old").unwrap();
+        fs::write(&xpi, b"old").unwrap();
         fs::write(&chrome_path, b"old").unwrap();
         write_setup(&root).unwrap();
-        assert_eq!(fs::read(firefox_path).unwrap(), FIREFOX_MANIFEST);
+        assert_eq!(fs::read(xpi).unwrap(), SIGNED_XPI);
         assert_eq!(fs::read(chrome_path).unwrap(), chrome_manifest().unwrap());
     }
 }

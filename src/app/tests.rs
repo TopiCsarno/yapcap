@@ -913,7 +913,11 @@ fn arizona_provider_can_be_enabled_and_display_a_manual_refresh_without_managed_
     }
 
     assert_eq!(app.handle_message(Message::RefreshArizona).units(), 0);
-    let _ = app.handle_message(Message::SetProviderEnabled(ProviderId::Arizona, true));
+    let enabled = app.handle_message(Message::SetProviderEnabled(ProviderId::Arizona, true));
+    assert!(enabled.units() > 0);
+    let already_enabled =
+        app.handle_message(Message::SetProviderEnabled(ProviderId::Arizona, true));
+    assert_eq!(already_enabled.units(), 0);
     assert_eq!(app.selected_provider, ProviderId::Arizona);
     assert_ne!(
         panel_button_size(&app.core, &app.state, &app.config),

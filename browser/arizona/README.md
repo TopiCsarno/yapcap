@@ -1,24 +1,14 @@
 # Arizona dashboard refresh
 
-In YapCap, enable **Arizona AI Assistant** in **Manage providers**. Select the
-Arizona three-bar icon and click **Browser setup**. YapCap copies the bundled
-extension to its local state directory and opens a page with the exact paths
-and copy buttons. Load the extension in the browser that YapCap opens by default.
+In YapCap, enable **Arizona AI Assistant** in **Manage providers**. Browser
+setup opens in your default browser. To reopen it, select the Arizona three-bar
+icon and click **Browser setup**.
 
-- For a persistent installation in Firefox 140 or later, remove any temporary
-  YapCap extension first. Use **Add-ons and themes → gear icon → Install Add-on
-  From File** and select the Mozilla-signed `.xpi`. To prepare an unlisted
-  signing submission, run the following from this directory and upload the ZIP
-  through the [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/developers/).
-  Download the signed XPI after Mozilla accepts the submission.
-
-  ```sh
-  python3 -m zipfile -c /tmp/yapcap-arizona-firefox.zip manifest.json launch.js read-usage.js worker.js
-  ```
-
-- For temporary use in Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load
-  Temporary Add-on**, and select the `manifest.json` path shown on the page. Firefox
-  removes a temporary add-on when it restarts.
+- In Firefox 140 or later or a compatible Zen release, click **Install the
+  Mozilla-signed extension** and approve the browser prompt. If the browser
+  saves the file, choose **Add-ons and themes → gear icon → Install Add-on
+  From File** and select the downloaded file or use the path shown on the
+  setup page. Install in the profile you use for **Refresh from browser**.
 - In Chrome, open `chrome://extensions`, enable **Developer mode**, and choose
   **Load unpacked**. Select the `arizona-chrome` folder shown on the page. If you
   previously loaded the shared `arizona` folder in Chrome, remove that entry
@@ -41,3 +31,17 @@ extension returns the two displayed amounts over a
 temporary local connection. It checks only the tab opened by the refresh and
 reads only the Arizona dashboard. YapCap keeps the most recent successful
 snapshot in memory until the applet restarts.
+
+## Updating the signed extension
+
+Build the Firefox and Zen submission ZIP from this directory and submit it
+as an unlisted desktop add-on in the Mozilla Add-ons Developer Hub.
+[Mozilla submission guide](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/#self-distribution)
+
+```sh
+python3 -m zipfile -c /tmp/yapcap-arizona-firefox.zip manifest.json launch.js read-usage.js worker.js
+```
+
+Keep the Gecko ID and increment the manifest version. Replace the bundled XPI
+with the signed file from Mozilla and update the filename in
+`src/app/arizona_setup.rs`. Keep the signed archive intact.

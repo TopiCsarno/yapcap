@@ -384,7 +384,7 @@ impl AppModel {
         }
         self.selected_provider = select_provider(self.selected_provider, &self.state);
         let selected_provider = self.selected_provider;
-        self.write_config(|new_config| {
+        let saved = self.write_config(|new_config| {
             new_config.set_provider_enabled(provider, enabled);
             new_config.selected_provider = selected_provider;
             if !enabled && let Some(ids) = new_config.panel_account_ids_mut(provider) {
@@ -418,6 +418,9 @@ impl AppModel {
             ]);
         }
         self.persist_runtime_if_owner("provider_setting_changed");
+        if provider == ProviderId::Arizona && saved && enabled && !previous {
+            return self.open_arizona_browser_setup();
+        }
         termination
     }
 

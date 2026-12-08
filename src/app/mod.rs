@@ -544,8 +544,7 @@ impl AppModel {
             }
             Message::OpenUrl(url) => open_url(&url),
             Message::OpenArizonaBrowserSetup => {
-                self.arizona_dashboard.setup_error = false;
-                return Some(arizona_setup::open_setup_task());
+                return Some(self.open_arizona_browser_setup());
             }
             Message::ArizonaBrowserSetupFinished(opened) => {
                 self.arizona_dashboard.setup_error = !opened;

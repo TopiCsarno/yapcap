@@ -7,8 +7,8 @@ icon and click **Browser setup**.
 - In Firefox 140 or later or a compatible Zen release, click **Install the
   Mozilla-signed extension** and approve the browser prompt. If the browser
   saves the file, choose **Add-ons and themes → gear icon → Install Add-on
-  From File** and select the downloaded file or use the path shown on the
-  setup page. Install in the profile you use for **Refresh from browser**.
+  From File** and select the downloaded file. Install in the profile you use
+  for **Refresh from browser**.
 - In Chrome, open `chrome://extensions`, enable **Developer mode**, and choose
   **Load unpacked**. Select the `arizona-chrome` folder shown on the page. If you
   previously loaded the shared `arizona` folder in Chrome, remove that entry

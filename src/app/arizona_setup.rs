@@ -59,7 +59,6 @@ fn write_setup(root: &Path) -> io::Result<PathBuf> {
     write_if_changed(&xpi, SIGNED_XPI)?;
     let html = SETUP_PAGE
         .replace("__YAPCAP_ARIZONA_XPI_NAME__", SIGNED_XPI_NAME)
-        .replace("__YAPCAP_ARIZONA_XPI_PATH__", &escape_path(&xpi)?)
         .replace("__YAPCAP_ARIZONA_CHROME_PATH__", &escape_path(&chrome)?);
     let page = root.join("setup.html");
     write_if_changed(&page, html.as_bytes())?;
@@ -123,9 +122,7 @@ mod tests {
         let html = fs::read_to_string(page).unwrap();
         let xpi = root.join(SIGNED_XPI_NAME);
         assert_eq!(fs::read(&xpi).unwrap(), SIGNED_XPI);
-        assert!(html.contains(&format!(
-            "Browser Setup &amp; &quot;test&quot; Ł/{SIGNED_XPI_NAME}"
-        )));
+        assert!(html.contains(&format!("href=\"{SIGNED_XPI_NAME}\"")));
         assert!(html.contains("Browser Setup &amp; &quot;test&quot; Ł/arizona-chrome"));
         assert!(!html.contains("__YAPCAP_ARIZONA_"));
         let chrome_path = root.join("arizona-chrome/manifest.json");

@@ -53,6 +53,8 @@ pub struct Config {
     pub grok_enablement: ProviderEnablement,
     #[serde(default)]
     pub command_code_enablement: ProviderEnablement,
+    #[serde(default)]
+    pub arizona_enablement: ProviderEnablement,
     pub selected_codex_account_ids: Vec<String>,
     #[serde(default)]
     pub panel_codex_account_ids: Vec<String>,
@@ -143,6 +145,7 @@ impl Default for Config {
             opencode_go_enablement: ProviderEnablement::Auto,
             grok_enablement: ProviderEnablement::Auto,
             command_code_enablement: ProviderEnablement::Auto,
+            arizona_enablement: ProviderEnablement::Auto,
             selected_codex_account_ids: Vec::new(),
             panel_codex_account_ids: Vec::new(),
             codex_managed_accounts: Vec::new(),
@@ -212,6 +215,7 @@ impl Config {
             ProviderId::OpenCodeGo => self.opencode_go_enablement,
             ProviderId::Grok => self.grok_enablement,
             ProviderId::CommandCode => self.command_code_enablement,
+            ProviderId::Arizona => self.arizona_enablement,
         }
     }
 
@@ -230,11 +234,12 @@ impl Config {
             ProviderId::OpenCodeGo => &self.selected_opencode_go_account_ids,
             ProviderId::Grok => &self.selected_grok_account_ids,
             ProviderId::CommandCode => &self.selected_command_code_account_ids,
+            ProviderId::Arizona => &[],
         }
     }
 
-    pub fn selected_account_ids_mut(&mut self, provider: ProviderId) -> &mut Vec<String> {
-        match provider {
+    pub fn selected_account_ids_mut(&mut self, provider: ProviderId) -> Option<&mut Vec<String>> {
+        Some(match provider {
             ProviderId::Codex => &mut self.selected_codex_account_ids,
             ProviderId::Claude => &mut self.selected_claude_account_ids,
             ProviderId::Cursor => &mut self.selected_cursor_account_ids,
@@ -247,7 +252,8 @@ impl Config {
             ProviderId::OpenCodeGo => &mut self.selected_opencode_go_account_ids,
             ProviderId::Grok => &mut self.selected_grok_account_ids,
             ProviderId::CommandCode => &mut self.selected_command_code_account_ids,
-        }
+            ProviderId::Arizona => return None,
+        })
     }
 
     pub fn set_provider_enabled(&mut self, provider: ProviderId, enabled: bool) -> bool {
@@ -303,6 +309,7 @@ fn provider_enabled_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "opencode_go_enabled",
         ProviderId::Grok => "grok_enabled",
         ProviderId::CommandCode => "command_code_enabled",
+        ProviderId::Arizona => "arizona_enabled",
     }
 }
 
@@ -320,6 +327,7 @@ fn provider_enablement_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "opencode_go_enablement",
         ProviderId::Grok => "grok_enablement",
         ProviderId::CommandCode => "command_code_enablement",
+        ProviderId::Arizona => "arizona_enablement",
     }
 }
 
@@ -337,6 +345,7 @@ fn provider_enablement_mut(config: &mut Config, provider: ProviderId) -> &mut Pr
         ProviderId::OpenCodeGo => &mut config.opencode_go_enablement,
         ProviderId::Grok => &mut config.grok_enablement,
         ProviderId::CommandCode => &mut config.command_code_enablement,
+        ProviderId::Arizona => &mut config.arizona_enablement,
     }
 }
 
@@ -638,6 +647,7 @@ pub fn write_changed_config_entries(
         panel_opencode_go_account_ids,
         opencode_go_managed_accounts,
         grok_enablement,
+        arizona_enablement,
         selected_grok_account_ids,
         panel_grok_account_ids,
         grok_managed_accounts,
@@ -673,6 +683,7 @@ pub fn write_changed_config_entries(
     set_changed!(antigravity_enablement);
     set_changed!(opencode_go_enablement);
     set_changed!(grok_enablement);
+    set_changed!(arizona_enablement);
     set_changed!(selected_codex_account_ids);
     set_changed!(panel_codex_account_ids);
     set_changed!(codex_managed_accounts);

@@ -73,6 +73,7 @@ pub enum ProviderLoginKind {
     OpenCodeGo,
     CommandCode,
     Grok,
+    BrowserDashboard,
 }
 
 #[derive(Debug, Clone)]

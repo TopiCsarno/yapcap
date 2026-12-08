@@ -144,6 +144,13 @@ pub(crate) fn retry_backoff_secs(consecutive: u32) -> u64 {
     BASE.saturating_mul(1u64 << shift).min(CAP)
 }
 
+fn failure_backoff_secs(error: &AppError, consecutive: u32) -> u64 {
+    let fallback = retry_backoff_secs(consecutive);
+    error
+        .rate_limit_retry_after_secs()
+        .map_or(fallback, |secs| secs.max(fallback))
+}
+
 pub(crate) const REFRESH_STALE_AFTER_SECS: i64 = 60;
 
 const STALE_REFRESH_MESSAGE: &str = "Refresh timed out";
@@ -413,9 +420,7 @@ where
             account.auth_state = classify_auth_state(&error);
             account.error = Some(user_message);
             account.consecutive_failures = account.consecutive_failures.saturating_add(1);
-            let backoff_secs = error
-                .rate_limit_retry_after_secs()
-                .unwrap_or_else(|| retry_backoff_secs(account.consecutive_failures));
+            let backoff_secs = failure_backoff_secs(&error, account.consecutive_failures);
             account.retry_after =
                 Some(Utc::now() + chrono::Duration::seconds(backoff_secs.cast_signed()));
         }
@@ -1019,6 +1024,48 @@ mod tests {
 
         assert_eq!(account.health, ProviderHealth::Error);
         assert!(!result.provider.is_refreshing);
+    }
+
+    #[tokio::test]
+    async fn rate_limit_with_zero_retry_after_uses_backoff() {
+        let result = refresh_provider_account(
+            ProviderId::Claude,
+            true,
+            None,
+            None,
+            "default".to_string(),
+            "Default".to_string(),
+            async {
+                Err(AppError::from(ClaudeError::RateLimited {
+                    retry_after_secs: Some(0),
+                }))
+            },
+        )
+        .await;
+        let account = result.accounts.first().unwrap();
+        let retry_after = account.retry_after.unwrap();
+
+        assert!(account.is_backing_off());
+        assert!(retry_after - Utc::now() > chrono::Duration::seconds(290));
+    }
+
+    #[test]
+    fn failure_backoff_keeps_longer_retry_after() {
+        let error = AppError::from(ClaudeError::RateLimited {
+            retry_after_secs: Some(1800),
+        });
+
+        assert_eq!(failure_backoff_secs(&error, 1), 1800);
+    }
+
+    #[test]
+    fn failure_backoff_never_goes_below_exponential_backoff() {
+        let error = AppError::from(ClaudeError::RateLimited {
+            retry_after_secs: Some(5),
+        });
+
+        assert_eq!(failure_backoff_secs(&error, 1), 300);
+        assert_eq!(failure_backoff_secs(&error, 2), 600);
     }
 
     #[tokio::test]

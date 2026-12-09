@@ -13,4 +13,5 @@ mod key_authentication_cases;
 mod kimi;
 mod minimax;
 mod opencode_go;
+mod vibe;
 mod zai;

@@ -48,6 +48,7 @@ pub(super) fn start_login(app: &mut AppModel, provider: ProviderId) -> Task<Mess
         ProviderId::OpenCodeGo => login::start_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::start_login::<login::GrokLoginFlow>(app),
         ProviderId::CommandCode => login::start_login::<login::CommandCodeLoginFlow>(app),
+        ProviderId::Vibe => login::start_login::<login::VibeLoginFlow>(app),
         ProviderId::Cursor => Task::none(),
     }
 }
@@ -102,6 +103,7 @@ pub(super) fn cancel_login(app: &mut AppModel, provider: ProviderId) {
         ProviderId::OpenCodeGo => login::cancel_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::cancel_login::<login::GrokLoginFlow>(app),
         ProviderId::CommandCode => login::cancel_login::<login::CommandCodeLoginFlow>(app),
+        ProviderId::Vibe => login::cancel_login::<login::VibeLoginFlow>(app),
         ProviderId::Cursor => {}
     }
 }
@@ -129,6 +131,7 @@ pub(super) fn reauthenticate(
         ProviderId::CommandCode => {
             login::reauthenticate::<login::CommandCodeLoginFlow>(app, account_id)
         }
+        ProviderId::Vibe => login::reauthenticate::<login::VibeLoginFlow>(app, account_id),
         ProviderId::Cursor => app.reauthenticate_cursor_account(account_id),
     }
 }
@@ -155,7 +158,8 @@ pub(super) fn sync_metadata_after_refresh(app: &mut AppModel, provider: Provider
         | ProviderId::Antigravity
         | ProviderId::OpenCodeGo
         | ProviderId::Grok
-        | ProviderId::CommandCode => {}
+        | ProviderId::CommandCode
+        | ProviderId::Vibe => {}
     }
 }
 

@@ -11,6 +11,7 @@ mod grok_adapter;
 mod kimi_adapter;
 mod minimax_adapter;
 mod opencode_go_adapter;
+mod vibe_adapter;
 mod zai_adapter;
 
 use crate::account_storage::ProviderAccountStorage;
@@ -35,6 +36,7 @@ pub(super) fn adapter(provider: ProviderId) -> &'static dyn ProviderAdapter {
         ProviderId::OpenCodeGo => &OPENCODE_GO_ADAPTER,
         ProviderId::Grok => &GROK_ADAPTER,
         ProviderId::CommandCode => &COMMAND_CODE_ADAPTER,
+        ProviderId::Vibe => &VIBE_ADAPTER,
     }
 }
 
@@ -53,6 +55,7 @@ static OPENCODE_GO_ADAPTER: opencode_go_adapter::OpenCodeGoAdapter =
 static GROK_ADAPTER: grok_adapter::GrokAdapter = grok_adapter::GrokAdapter;
 static COMMAND_CODE_ADAPTER: command_code_adapter::CommandCodeAdapter =
     command_code_adapter::CommandCodeAdapter;
+static VIBE_ADAPTER: vibe_adapter::VibeAdapter = vibe_adapter::VibeAdapter;
 
 pub(super) fn opencode_go_system_active_account_id(
     managed_accounts: &[crate::config::ManagedOpenCodeGoAccountConfig],
@@ -224,6 +227,27 @@ pub(super) fn kimi_system_active_account_id(
                 .map(|account| account.id.clone())
         }
     })
+}
+
+pub(super) fn vibe_system_active_account_id(
+    managed_accounts: &[crate::config::ManagedVibeAccountConfig],
+) -> Option<String> {
+    std::env::var("MISTRAL_API_KEY")
+        .ok()
+        .filter(|api_key| !api_key.is_empty())
+        .and_then(|api_key| {
+            let storage = ProviderAccountStorage::new(paths().vibe_accounts_dir);
+            managed_accounts
+                .iter()
+                .find(|account| {
+                    account.api_key_source == "env:MISTRAL_API_KEY"
+                        || storage
+                            .read_text_file(account.id.as_str(), "api_key.txt")
+                            .ok()
+                            .is_some_and(|stored_key| stored_key == api_key)
+                })
+                .map(|account| account.id.clone())
+        })
 }
 
 pub(super) fn grok_system_active_account_id(

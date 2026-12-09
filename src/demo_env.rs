@@ -35,6 +35,7 @@ const ANTIGRAVITY_FREE_ID: &str = "yapcap-demo:antigravity-free";
 const OPENCODE_GO_ID: &str = "yapcap-demo:opencode-go";
 const GROK_PRIMARY_ID: &str = "yapcap-demo:grok-primary";
 const ZAI_PRIMARY_ID: &str = "yapcap-demo:zai-coding-plan";
+const VIBE_PRIMARY_ID: &str = "yapcap-demo:vibe-primary";
 
 fn env_truthy() -> bool {
     std::env::var(DEMO_ENV).is_ok_and(|value| {
@@ -73,6 +74,7 @@ pub fn apply_config(config: &mut Config) {
     config.opencode_go_enablement = ProviderEnablement::Enabled;
     config.grok_enablement = ProviderEnablement::Enabled;
     config.zai_enablement = ProviderEnablement::Enabled;
+    config.vibe_enablement = ProviderEnablement::Enabled;
 
     config.codex_managed_accounts = demo_codex_accounts();
     config.claude_managed_accounts = demo_claude_accounts();
@@ -85,6 +87,7 @@ pub fn apply_config(config: &mut Config) {
     config.opencode_go_managed_accounts = demo_opencode_go_accounts();
     config.grok_managed_accounts = demo_grok_accounts();
     config.zai_managed_accounts = demo_zai_accounts();
+    config.vibe_managed_accounts = demo_vibe_accounts();
     command_code::configure(config);
 
     config.provider_visibility_mode = ProviderVisibilityMode::UserManaged;
@@ -100,6 +103,7 @@ pub fn apply_config(config: &mut Config) {
     config.selected_opencode_go_account_ids = vec![OPENCODE_GO_ID.to_string()];
     config.selected_grok_account_ids = vec![GROK_PRIMARY_ID.to_string()];
     config.selected_zai_account_ids = vec![ZAI_PRIMARY_ID.to_string()];
+    config.selected_vibe_account_ids = vec![VIBE_PRIMARY_ID.to_string()];
     for provider in ProviderId::ALL {
         let selected_ids = config.selected_account_ids(provider).to_vec();
         *config.panel_account_ids_mut(provider) = selected_ids;
@@ -133,6 +137,8 @@ pub fn strip_leaked_state(config: &mut Config) -> bool {
     changed |= retain_len_changed(&mut config.grok_managed_accounts, |account| &account.id);
     changed |= strip_ids(&mut config.selected_zai_account_ids);
     changed |= retain_len_changed(&mut config.zai_managed_accounts, |account| &account.id);
+    changed |= strip_ids(&mut config.selected_vibe_account_ids);
+    changed |= retain_len_changed(&mut config.vibe_managed_accounts, |account| &account.id);
     changed |= strip_ids(&mut config.selected_command_code_account_ids);
     changed |= retain_len_changed(&mut config.command_code_managed_accounts, |account| {
         &account.id
@@ -210,6 +216,7 @@ fn demo_system_active_account_id(provider: ProviderId) -> Option<String> {
         ProviderId::OpenCodeGo => return None,
         ProviderId::Grok => return None,
         ProviderId::Zai => return None,
+        ProviderId::Vibe => return None,
         ProviderId::CommandCode => return None,
     };
     Some(id.to_string())
@@ -229,6 +236,7 @@ fn demo_source(provider: ProviderId) -> String {
         ProviderId::OpenCodeGo => "API Key".to_string(),
         ProviderId::Zai => "API Key".to_string(),
         ProviderId::CommandCode => "API Key".to_string(),
+        ProviderId::Vibe => "API Key".to_string(),
     }
 }
 
@@ -422,6 +430,18 @@ fn demo_runtime_accounts(provider: ProviderId) -> Vec<ProviderAccountRuntimeStat
                 auth_state: AuthState::Ready,
                 error: None,
                 snapshot: snapshot_zai_primary(),
+            },
+        )],
+        ProviderId::Vibe => vec![demo_account(
+            provider,
+            DemoAccount {
+                account_id: VIBE_PRIMARY_ID,
+                label: "Mistral Pro",
+                last_success_at: now - Duration::minutes(2),
+                health: ProviderHealth::Ok,
+                auth_state: AuthState::Ready,
+                error: None,
+                snapshot: snapshot_vibe_primary(),
             },
         )],
     }
@@ -860,6 +880,45 @@ fn demo_zai_accounts() -> Vec<ManagedZaiAccountConfig> {
         updated_at: now,
         last_authenticated_at: Some(now),
     }]
+}
+
+fn demo_vibe_accounts() -> Vec<crate::config::ManagedVibeAccountConfig> {
+    let now = demo_timestamp();
+    vec![crate::config::ManagedVibeAccountConfig {
+        id: VIBE_PRIMARY_ID.to_string(),
+        label: "Mistral Pro".to_string(),
+        api_key_source: "demo".to_string(),
+        created_at: now,
+        updated_at: now,
+        last_authenticated_at: Some(now),
+    }]
+}
+
+fn snapshot_vibe_primary() -> UsageSnapshot {
+    let now = Utc::now();
+    let monthly_reset = now + Duration::days(18);
+    UsageSnapshot {
+        provider: ProviderId::Vibe,
+        source: "API Key".to_string(),
+        updated_at: now,
+        headline: UsageHeadline(0),
+        windows: vec![UsageWindow {
+            label: "Monthly".to_string(),
+            used_percent: 54.0,
+            reset_at: Some(monthly_reset),
+            window_seconds: Some(30 * 24 * 60 * 60),
+            reset_description: Some(monthly_reset.to_rfc3339()),
+            group: None,
+        }],
+        provider_cost: None,
+        extra_usage: None,
+        identity: ProviderIdentity {
+            email: None,
+            account_id: None,
+            plan: Some("Pro".to_string()),
+            display_name: Some("Mistral Pro".to_string()),
+        },
+    }
 }
 
 fn snapshot_minimax_primary() -> UsageSnapshot {
@@ -1486,6 +1545,7 @@ mod tests {
                     .collect(),
                 ProviderId::Grok => config.grok_managed_accounts.iter().map(|a| &a.id).collect(),
                 ProviderId::Zai => config.zai_managed_accounts.iter().map(|a| &a.id).collect(),
+                ProviderId::Vibe => config.vibe_managed_accounts.iter().map(|a| &a.id).collect(),
                 ProviderId::CommandCode => config
                     .command_code_managed_accounts
                     .iter()

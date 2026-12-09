@@ -1137,6 +1137,8 @@ pub(super) fn test_app(refresh_owner: Option<RefreshOwner>) -> AppModel {
         zai_login_handle: None,
         command_code_login: None,
         command_code_login_handle: None,
+        vibe_login: None,
+        vibe_login_handle: None,
     }
 }
 
@@ -1274,6 +1276,17 @@ fn minimax_account(id: &str) -> ManagedMinimaxAccountConfig {
         id: id.to_string(),
         label: id.to_string(),
         api_key_source: "env:MINIMAX_API_KEY".to_string(),
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+        last_authenticated_at: None,
+    }
+}
+
+fn vibe_account(id: &str) -> crate::config::ManagedVibeAccountConfig {
+    crate::config::ManagedVibeAccountConfig {
+        id: id.to_string(),
+        label: id.to_string(),
+        api_key_source: "stored".to_string(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
         last_authenticated_at: None,
@@ -1471,6 +1484,14 @@ fn delete_account_requests_refresh_for_all_providers() {
                 app.config.zai_managed_accounts.push(zai_account(keep_id));
                 app.config.zai_managed_accounts.push(zai_account("remove"));
                 app.config.selected_zai_account_ids = vec![keep_id.to_string()];
+                "remove".to_string()
+            }
+            ProviderId::Vibe => {
+                app.config.vibe_managed_accounts.push(vibe_account(keep_id));
+                app.config
+                    .vibe_managed_accounts
+                    .push(vibe_account("remove"));
+                app.config.selected_vibe_account_ids = vec![keep_id.to_string()];
                 "remove".to_string()
             }
             ProviderId::Kimi => {

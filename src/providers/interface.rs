@@ -4,7 +4,8 @@ use crate::config::{
     Config, ManagedAntigravityAccountConfig, ManagedClaudeAccountConfig, ManagedCodexAccountConfig,
     ManagedCommandCodeAccountConfig, ManagedCopilotAccountConfig, ManagedCursorAccountConfig,
     ManagedGeminiAccountConfig, ManagedGrokAccountConfig, ManagedKimiAccountConfig,
-    ManagedMinimaxAccountConfig, ManagedOpenCodeGoAccountConfig, ManagedZaiAccountConfig,
+    ManagedMinimaxAccountConfig, ManagedOpenCodeGoAccountConfig, ManagedVibeAccountConfig,
+    ManagedZaiAccountConfig,
 };
 use crate::error::AppError;
 use crate::model::{AppState, AuthState, ProviderAccountRuntimeState, ProviderId, UsageSnapshot};
@@ -73,6 +74,7 @@ pub enum ProviderLoginKind {
     OpenCodeGo,
     CommandCode,
     Grok,
+    Vibe,
 }
 
 #[derive(Debug, Clone)]
@@ -134,6 +136,7 @@ pub enum ProviderAccountHandle {
     OpenCodeGo(ManagedOpenCodeGoAccountConfig),
     Grok(ManagedGrokAccountConfig),
     CommandCode(ManagedCommandCodeAccountConfig),
+    Vibe(ManagedVibeAccountConfig),
 }
 
 pub trait ProviderAdapter: Send + Sync {

@@ -57,6 +57,8 @@ pub(super) fn test_app() -> AppModel {
         zai_login_handle: None,
         command_code_login: None,
         command_code_login_handle: None,
+        vibe_login: None,
+        vibe_login_handle: None,
     }
 }
 

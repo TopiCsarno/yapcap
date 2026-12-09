@@ -47,6 +47,7 @@ impl Config {
             "command_code_enablement" => {
                 self.command_code_enablement = update.command_code_enablement;
             }
+            "vibe_enablement" => self.vibe_enablement = update.vibe_enablement,
             "pinned_quota_groups" => {
                 self.pinned_quota_groups
                     .clone_from(&update.pinned_quota_groups);
@@ -171,6 +172,15 @@ impl Config {
             "command_code_managed_accounts" => {
                 self.command_code_managed_accounts
                     .clone_from(&update.command_code_managed_accounts);
+            }
+            "selected_vibe_account_ids" => {
+                self.selected_vibe_account_ids = update.selected_vibe_account_ids.clone();
+            }
+            "panel_vibe_account_ids" => {
+                self.panel_vibe_account_ids = update.panel_vibe_account_ids.clone();
+            }
+            "vibe_managed_accounts" => {
+                self.vibe_managed_accounts = update.vibe_managed_accounts.clone();
             }
             _ => {}
         }

@@ -5,6 +5,14 @@ All notable changes to YapCap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Added Mistral Vibe usage tracking with managed API keys, a monthly Vibe Code
+  allowance window from the La Plateforme billing API, and optional prefill
+  from the `MISTRAL_API_KEY` environment variable.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

@@ -60,6 +60,43 @@ fn providers_expose_expected_capabilities() {
             requires_auth_prompt_on_auth_failure: false,
         }
     );
+    assert_eq!(
+        capabilities(ProviderId::Vibe),
+        ProviderCapabilities {
+            supports_background_status_refresh: false,
+            requires_auth_prompt_on_auth_failure: false,
+        }
+    );
+}
+
+#[test]
+fn vibe_provider_registered_and_discovers_accounts() {
+    let empty_config = Config::default();
+    let descriptors = discover_accounts(ProviderId::Vibe, &empty_config);
+    assert!(descriptors.is_empty());
+    assert!(!capabilities(ProviderId::Vibe).supports_background_status_refresh);
+    assert_eq!(login_kind(ProviderId::Vibe), ProviderLoginKind::Vibe);
+
+    let mut config = Config::default();
+    config
+        .vibe_managed_accounts
+        .push(crate::config::ManagedVibeAccountConfig {
+            id: "vibe-1".to_string(),
+            label: "Mistral Pro".to_string(),
+            api_key_source: "env:MISTRAL_API_KEY".to_string(),
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+            last_authenticated_at: None,
+        });
+    let descriptors = discover_accounts(ProviderId::Vibe, &config);
+    assert_eq!(descriptors.len(), 1);
+    assert_eq!(descriptors[0].account_id, "vibe-1");
+    assert_eq!(descriptors[0].label, "Mistral Pro");
+    assert_eq!(login_kind(ProviderId::Vibe), ProviderLoginKind::Vibe);
+    assert_eq!(
+        selection_required_message(ProviderId::Vibe),
+        Some("Select a Mistral Vibe account before refreshing".to_string())
+    );
 }
 
 #[test]
@@ -245,6 +282,7 @@ fn host_aware_providers_resolve_system_active_account_id() {
     env.set("MINIMAX_API_KEY", "test-minimax-key");
     env.set("KIMI_API_KEY", "test-kimi-key");
     env.set("OPENCODE_GO_API_KEY", "test-opencode-go-key");
+    env.set("MISTRAL_API_KEY", "test-mistral-key");
     env.remove("FLATPAK_ID");
 
     let codex_dir = home.join(".codex");
@@ -429,6 +467,14 @@ fn host_aware_providers_resolve_system_active_account_id() {
             updated_at: Utc::now(),
             last_authenticated_at: None,
         }],
+        vibe_managed_accounts: vec![crate::config::ManagedVibeAccountConfig {
+            id: "vibe-1".to_string(),
+            label: "Mistral Pro".to_string(),
+            api_key_source: "env:MISTRAL_API_KEY".to_string(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            last_authenticated_at: None,
+        }],
         ..Config::default()
     };
 
@@ -443,6 +489,7 @@ fn host_aware_providers_resolve_system_active_account_id() {
         (ProviderId::Kimi, true),
         (ProviderId::OpenCodeGo, true),
         (ProviderId::Grok, true),
+        (ProviderId::Vibe, true),
     ];
     for (provider, expect_some) in expectations {
         let result = system_active_account_id(provider, &config);

@@ -12,8 +12,8 @@
   <summary>COSMIC panel applet for AI coding usage tracking</summary>
   <summary xml:lang="pl">Aplet dla panelu COSMIC do śledzenia zużycia AI do kodowania</summary>
   <description>
-    <p>YapCap is a native COSMIC panel applet that tracks your AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, and Grok right from the panel. Add accounts once and YapCap fetches usage directly from provider APIs. No telemetry, no cloud sync, no separate service account required.</p>
-    <p xml:lang="pl">YapCap jest natywnym apletem dla panelu COSMIC który śledzi zużycie AI do kodowania przy pomocy Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code i Grok prosto z panelu. Dodaj konta raz i YapCap sprawdza zużycie bezpośrednio przez API usługodawcy. Bez telemetrii, bez synchronizacji z chmurą, bez wymagania osobnych kont do obsługi.</p>
+    <p>YapCap is a native COSMIC panel applet that tracks your AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, Grok, and Mistral Vibe right from the panel. Add accounts once and YapCap fetches usage directly from provider APIs. No telemetry, no cloud sync, no separate service account required.</p>
+    <p xml:lang="pl">YapCap jest natywnym apletem dla panelu COSMIC który śledzi zużycie AI do kodowania przy pomocy Codex, Claude Code, Cursor, Antigravity, Gemini, Minimax, GitHub Copilot, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, Grok i Mistral Vibe prosto z panelu. Dodaj konta raz i YapCap sprawdza zużycie bezpośrednio przez API usługodawcy. Bez telemetrii, bez synchronizacji z chmurą, bez wymagania osobnych kont do obsługi.</p>
     <p>Use the popup to compare multiple accounts, see which CLI account is active, switch panel styles, and follow your COSMIC light, dark, and accent color settings.</p>
     <p xml:lang="pl">Użyj wyskakującego okna by porównać wiele kont, zobaczyć które konto jest aktywne w CLI, zmień styl paneli i dostosowuje się do twoich preferencji wyglądu z Ustawień COSMIC.</p>
     <p>Main features:</p>
@@ -41,6 +41,8 @@
       <li xml:lang="pl">Śledzenie zużycia Command Code z logowaniem przez przeglądarkę, kontami z kluczem API, importem danych uwierzytelniających z CLI na żądanie, limitami pięciogodzinnymi i tygodniowymi oraz dodatkowymi kredytami</li>
       <li>Grok subscription usage tracking with browser sign-in, explicit CLI credential import, and available prepaid credits</li>
       <li xml:lang="pl">Śledzenie zużycia subskrypcji Grok z logowaniem przez przeglądarkę, importem danych uwierzytelniających z CLI na żądanie i saldem przedpłaconych kredytów</li>
+      <li>Mistral Vibe monthly allowance usage tracking with API-key accounts</li>
+      <li xml:lang="pl">Śledzenie miesięcznego zużycia Mistral Vibe przy użyciu kont z kluczem API</li>
       <li>Optional one-time API-key prefill for Minimax, Z.AI Coding Plan, Kimi for Coding, and OpenCode Go from OpenCode's local auth file</li>
       <li xml:lang="pl">Opcjonalne jednorazowe wstępne wypełnienie klucza API dla Minimax, Z.AI Coding Plan, Kimi for Coding i OpenCode Go z lokalnego pliku uwierzytelnienia OpenCode'a</li>
       <li>Multiple accounts per provider</li>

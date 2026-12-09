@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added Mistral Vibe usage tracking with managed API keys, a monthly Vibe Code
+  allowance window from the La Plateforme billing API, and optional prefill
+  from the `MISTRAL_API_KEY` environment variable.
 - Added Command Code usage tracking with browser sign-in, API-key and explicit
   CLI-credential import accounts, five-hour and weekly quota windows, and an
   extra-credits balance.

@@ -1,0 +1,14 @@
+{
+  "subscription": {
+    "plan_name": "Pro",
+    "vibe_payg_enabled": false
+  },
+  "budget": {
+    "vibe_budget": {
+      "usage_percentage": 41.5,
+      "initial_budget": 25.5,
+      "reset_at": "2026-12-01T00:00:00Z",
+      "payg_enabled": false
+    }
+  }
+}

@@ -231,7 +231,14 @@ fn detection_marker_in_home_event(path: &Path, home: &Path) -> bool {
     matches!(
         path.file_name().and_then(OsStr::to_str),
         Some(
-            ".codex" | ".claude" | ".claude.json" | ".copilot" | ".mmx" | ".grok" | ".commandcode"
+            ".codex"
+                | ".claude"
+                | ".claude.json"
+                | ".copilot"
+                | ".mmx"
+                | ".grok"
+                | ".commandcode"
+                | ".vibe"
         )
     ) && path.parent() == Some(home)
 }
@@ -392,6 +399,7 @@ mod tests {
             ".copilot",
             ".mmx",
             ".grok",
+            ".vibe",
         ] {
             let event = Event::new(EventKind::Create(notify::event::CreateKind::Any))
                 .add_path(home.join(marker));

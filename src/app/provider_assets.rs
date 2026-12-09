@@ -74,6 +74,9 @@ pub fn provider_icon_handle(provider: ProviderId, variant: ProviderIconVariant) 
         (ProviderId::Grok, ProviderIconVariant::Reversed) => {
             include_bytes!("../../resources/providers/grok-reversed.svg")
         }
+        (ProviderId::Vibe, _) => {
+            include_bytes!("../../resources/providers/vibe-color.svg")
+        }
     };
 
     icon::from_svg_bytes(bytes)

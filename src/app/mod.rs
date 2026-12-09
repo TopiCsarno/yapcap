@@ -52,6 +52,7 @@ use crate::providers::kimi::{
 use crate::providers::minimax::{self, MinimaxLoginEvent, MinimaxLoginState};
 use crate::providers::opencode_go::login::{OpenCodeGoLoginEvent, OpenCodeGoLoginState};
 use crate::providers::registry;
+use crate::providers::vibe::{self, VibeLoginEvent, VibeLoginState};
 use crate::providers::zai::ZaiLoginState;
 use crate::refresh_owner::{
     self, ProcessInfo, RefreshOwner, RefreshOwnerAttempt, RefreshOwnerWaiter,
@@ -129,6 +130,8 @@ pub struct AppModel {
     copilot_login_handle: Option<Handle>,
     minimax_login: Option<MinimaxLoginState>,
     minimax_login_handle: Option<Handle>,
+    vibe_login: Option<VibeLoginState>,
+    vibe_login_handle: Option<Handle>,
     kimi_login: Option<KimiLoginState>,
     kimi_login_handle: Option<Handle>,
     antigravity_login: Option<AntigravityLoginState>,
@@ -319,6 +322,8 @@ impl cosmic::Application for AppModel {
             copilot_login_handle: None,
             minimax_login: None,
             minimax_login_handle: None,
+            vibe_login: None,
+            vibe_login_handle: None,
             kimi_login: None,
             kimi_login_handle: None,
             antigravity_login: None,
@@ -400,6 +405,7 @@ impl cosmic::Application for AppModel {
                 gemini: self.gemini_login.as_ref(),
                 copilot: self.copilot_login.as_ref(),
                 minimax: self.minimax_login.as_ref(),
+                vibe: self.vibe_login.as_ref(),
                 kimi: self.kimi_login.as_ref(),
                 antigravity: self.antigravity_login.as_ref(),
                 opencode_go: self.opencode_go_login.as_ref(),
@@ -597,6 +603,9 @@ impl AppModel {
                     }
                     (ProviderId::Minimax, login::LoginEventKind::Minimax(event)) => {
                         login::MinimaxLoginFlow::on_event(self, event)
+                    }
+                    (ProviderId::Vibe, login::LoginEventKind::Vibe(event)) => {
+                        login::VibeLoginFlow::on_event(self, event)
                     }
                     (ProviderId::Kimi, login::LoginEventKind::Kimi(event)) => {
                         login::KimiLoginFlow::on_event(self, event)

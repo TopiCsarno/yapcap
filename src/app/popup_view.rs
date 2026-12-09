@@ -60,6 +60,7 @@ pub struct ProviderLoginStates<'a> {
     pub grok: Option<&'a crate::providers::grok::GrokLoginState>,
     pub zai: Option<&'a ZaiLoginState>,
     pub command_code: Option<&'a crate::providers::command_code::login::CommandCodeLoginState>,
+    pub vibe: Option<&'a crate::providers::vibe::VibeLoginState>,
 }
 
 #[derive(Clone, Copy)]

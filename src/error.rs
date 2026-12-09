@@ -92,6 +92,12 @@ impl From<GrokError> for AppError {
     }
 }
 
+impl From<VibeError> for AppError {
+    fn from(value: VibeError) -> Self {
+        Self::Provider(ProviderError::Vibe(value))
+    }
+}
+
 impl AppError {
     #[must_use]
     pub fn user_message(&self) -> String {
@@ -141,6 +147,7 @@ impl AppError {
             Self::Provider(ProviderError::OpenCodeGo(e)) => e.rate_limit_retry_after_secs(),
             Self::Provider(ProviderError::Grok(e)) => e.rate_limit_retry_after_secs(),
             Self::Provider(ProviderError::CommandCode(e)) => e.rate_limit_retry_after_secs(),
+            Self::Provider(ProviderError::Vibe(e)) => e.rate_limit_retry_after_secs(),
             _ => None,
         }
     }
@@ -184,6 +191,8 @@ pub enum ProviderError {
     Grok(#[from] GrokError),
     #[error(transparent)]
     CommandCode(#[from] CommandCodeError),
+    #[error(transparent)]
+    Vibe(#[from] VibeError),
 }
 
 impl ProviderError {
@@ -202,6 +211,7 @@ impl ProviderError {
             Self::OpenCodeGo(error) => error.is_network_unavailable(),
             Self::Grok(error) => error.is_network_unavailable(),
             Self::CommandCode(error) => error.is_network_unavailable(),
+            Self::Vibe(error) => error.is_network_unavailable(),
         }
     }
 
@@ -220,6 +230,7 @@ impl ProviderError {
             Self::OpenCodeGo(error) => error.requires_user_action(),
             Self::Grok(error) => error.requires_user_action(),
             Self::CommandCode(error) => error.requires_user_action(),
+            Self::Vibe(error) => error.requires_user_action(),
         }
     }
 
@@ -238,6 +249,7 @@ impl ProviderError {
             Self::OpenCodeGo(error) => error.is_transient(),
             Self::Grok(error) => error.is_transient(),
             Self::CommandCode(error) => error.is_transient(),
+            Self::Vibe(error) => error.is_transient(),
         }
     }
 }
@@ -982,6 +994,57 @@ impl GrokError {
             }
             Self::TokenRefreshHttp { status } => *status == 429 || *status >= 500,
             Self::UsageEndpoint { status, .. } => *status == 429 || *status >= 500,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum VibeError {
+    #[error("Mistral Vibe login required")]
+    LoginRequired,
+    #[error("Mistral Vibe usage request failed")]
+    UsageRequest(#[source] reqwest::Error),
+    #[error("Mistral Vibe usage endpoint returned HTTP {status}")]
+    UsageHttp { status: u16 },
+    #[error("Mistral Vibe usage endpoint returned error")]
+    UsageEndpoint(#[source] reqwest::Error),
+    #[error("failed to decode Mistral Vibe usage response")]
+    DecodeUsage(#[source] serde_json::Error),
+    #[error("Mistral Vibe response had no valid usage windows")]
+    NoUsageData,
+    #[error("Rate limited by Mistral Vibe — will retry automatically")]
+    RateLimited { retry_after_secs: Option<u64> },
+}
+
+impl VibeError {
+    #[must_use]
+    pub fn is_network_unavailable(&self) -> bool {
+        match self {
+            Self::UsageRequest(source) => request_could_not_reach_network(source),
+            _ => false,
+        }
+    }
+
+    #[must_use]
+    pub fn requires_user_action(&self) -> bool {
+        matches!(self, Self::LoginRequired)
+    }
+
+    #[must_use]
+    pub fn rate_limit_retry_after_secs(&self) -> Option<u64> {
+        match self {
+            Self::RateLimited { retry_after_secs } => *retry_after_secs,
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_transient(&self) -> bool {
+        match self {
+            Self::RateLimited { .. } => true,
+            Self::UsageRequest(source) => request_could_not_reach_network(source),
+            Self::UsageHttp { status } => *status == 429 || *status >= 500,
             _ => false,
         }
     }

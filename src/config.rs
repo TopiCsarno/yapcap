@@ -53,6 +53,8 @@ pub struct Config {
     pub grok_enablement: ProviderEnablement,
     #[serde(default)]
     pub command_code_enablement: ProviderEnablement,
+    #[serde(default)]
+    pub vibe_enablement: ProviderEnablement,
     pub selected_codex_account_ids: Vec<String>,
     #[serde(default)]
     pub panel_codex_account_ids: Vec<String>,
@@ -119,6 +121,12 @@ pub struct Config {
     pub panel_command_code_account_ids: Vec<String>,
     #[serde(default)]
     pub command_code_managed_accounts: Vec<ManagedCommandCodeAccountConfig>,
+    #[serde(default)]
+    pub selected_vibe_account_ids: Vec<String>,
+    #[serde(default)]
+    pub panel_vibe_account_ids: Vec<String>,
+    #[serde(default)]
+    pub vibe_managed_accounts: Vec<ManagedVibeAccountConfig>,
     pub log_level: String,
 }
 
@@ -143,6 +151,7 @@ impl Default for Config {
             opencode_go_enablement: ProviderEnablement::Auto,
             grok_enablement: ProviderEnablement::Auto,
             command_code_enablement: ProviderEnablement::Auto,
+            vibe_enablement: ProviderEnablement::Auto,
             selected_codex_account_ids: Vec::new(),
             panel_codex_account_ids: Vec::new(),
             codex_managed_accounts: Vec::new(),
@@ -179,6 +188,9 @@ impl Default for Config {
             selected_command_code_account_ids: Vec::new(),
             panel_command_code_account_ids: Vec::new(),
             command_code_managed_accounts: Vec::new(),
+            selected_vibe_account_ids: Vec::new(),
+            panel_vibe_account_ids: Vec::new(),
+            vibe_managed_accounts: Vec::new(),
             log_level: "info".to_string(),
         }
     }
@@ -212,6 +224,7 @@ impl Config {
             ProviderId::OpenCodeGo => self.opencode_go_enablement,
             ProviderId::Grok => self.grok_enablement,
             ProviderId::CommandCode => self.command_code_enablement,
+            ProviderId::Vibe => self.vibe_enablement,
         }
     }
 
@@ -230,6 +243,7 @@ impl Config {
             ProviderId::OpenCodeGo => &self.selected_opencode_go_account_ids,
             ProviderId::Grok => &self.selected_grok_account_ids,
             ProviderId::CommandCode => &self.selected_command_code_account_ids,
+            ProviderId::Vibe => &self.selected_vibe_account_ids,
         }
     }
 
@@ -247,6 +261,7 @@ impl Config {
             ProviderId::OpenCodeGo => &mut self.selected_opencode_go_account_ids,
             ProviderId::Grok => &mut self.selected_grok_account_ids,
             ProviderId::CommandCode => &mut self.selected_command_code_account_ids,
+            ProviderId::Vibe => &mut self.selected_vibe_account_ids,
         }
     }
 
@@ -303,6 +318,7 @@ fn provider_enabled_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "opencode_go_enabled",
         ProviderId::Grok => "grok_enabled",
         ProviderId::CommandCode => "command_code_enabled",
+        ProviderId::Vibe => "vibe_enabled",
     }
 }
 
@@ -320,6 +336,7 @@ fn provider_enablement_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "opencode_go_enablement",
         ProviderId::Grok => "grok_enablement",
         ProviderId::CommandCode => "command_code_enablement",
+        ProviderId::Vibe => "vibe_enablement",
     }
 }
 
@@ -337,6 +354,7 @@ fn provider_enablement_mut(config: &mut Config, provider: ProviderId) -> &mut Pr
         ProviderId::OpenCodeGo => &mut config.opencode_go_enablement,
         ProviderId::Grok => &mut config.grok_enablement,
         ProviderId::CommandCode => &mut config.command_code_enablement,
+        ProviderId::Vibe => &mut config.vibe_enablement,
     }
 }
 
@@ -532,6 +550,16 @@ pub struct ManagedGrokAccountConfig {
     pub last_authenticated_at: Option<DateTime<Utc>>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ManagedVibeAccountConfig {
+    pub id: String,
+    pub label: String,
+    pub api_key_source: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub last_authenticated_at: Option<DateTime<Utc>>,
+}
+
 fn deserialize_cursor_email<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: Deserializer<'de>,
@@ -565,6 +593,7 @@ pub struct AppPaths {
     pub command_code_accounts_dir: PathBuf,
     #[allow(dead_code)]
     pub grok_accounts_dir: PathBuf,
+    pub vibe_accounts_dir: PathBuf,
     pub log_dir: PathBuf,
 }
 
@@ -645,6 +674,10 @@ pub fn write_changed_config_entries(
         selected_command_code_account_ids,
         panel_command_code_account_ids,
         command_code_managed_accounts,
+        vibe_enablement,
+        selected_vibe_account_ids,
+        panel_vibe_account_ids,
+        vibe_managed_accounts,
         log_level,
     } = new;
 
@@ -710,6 +743,10 @@ pub fn write_changed_config_entries(
     set_changed!(selected_command_code_account_ids);
     set_changed!(panel_command_code_account_ids);
     set_changed!(command_code_managed_accounts);
+    set_changed!(vibe_enablement);
+    set_changed!(selected_vibe_account_ids);
+    set_changed!(panel_vibe_account_ids);
+    set_changed!(vibe_managed_accounts);
     set_changed!(log_level);
 
     tx.commit()
@@ -848,6 +885,7 @@ pub fn paths() -> AppPaths {
     let opencode_go_accounts_dir = state_dir.join("opencode-go-accounts");
     let grok_accounts_dir = state_dir.join("grok-accounts");
     let command_code_accounts_dir = state_dir.join("command-code-accounts");
+    let vibe_accounts_dir = state_dir.join("vibe-accounts");
     let log_dir = state_dir.join("logs");
     AppPaths {
         cache_dir,
@@ -864,6 +902,7 @@ pub fn paths() -> AppPaths {
         opencode_go_accounts_dir,
         grok_accounts_dir,
         command_code_accounts_dir,
+        vibe_accounts_dir,
         log_dir,
     }
 }
@@ -1260,6 +1299,17 @@ mod tests {
                 .ends_with(std::path::Path::new("yapcap/zai-accounts")),
             "unexpected zai_accounts_dir: {}",
             p.zai_accounts_dir.display()
+        );
+    }
+
+    #[test]
+    fn vibe_accounts_dir_is_configured_under_state_root() {
+        let p = paths();
+        assert!(
+            p.vibe_accounts_dir
+                .ends_with(std::path::Path::new("yapcap/vibe-accounts")),
+            "unexpected vibe_accounts_dir: {}",
+            p.vibe_accounts_dir.display()
         );
     }
 

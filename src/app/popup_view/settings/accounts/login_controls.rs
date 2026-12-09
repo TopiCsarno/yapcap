@@ -5,7 +5,7 @@ use super::super::super::{
     account_import_button, fl, row, widget,
 };
 use crate::app::login::{
-    KimiLoginFlow, LoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow, ZaiLoginFlow,
+    KimiLoginFlow, LoginFlow, MinimaxLoginFlow, OpenCodeGoLoginFlow, VibeLoginFlow, ZaiLoginFlow,
 };
 use crate::providers::grok::{GrokLoginState, GrokLoginStatus};
 use crate::providers::kimi::login::{KimiLoginEvent, KimiLoginState, KimiLoginStatus};
@@ -13,10 +13,15 @@ use crate::providers::minimax::{MinimaxLoginEvent, MinimaxLoginState, MinimaxLog
 use crate::providers::opencode_go::login::{
     OpenCodeGoLoginEvent, OpenCodeGoLoginState, OpenCodeGoLoginStatus,
 };
+use crate::providers::vibe::login::{VibeLoginEvent, VibeLoginState, VibeLoginStatus};
 use crate::providers::zai::{ZaiLoginEvent, ZaiLoginState, ZaiLoginStatus};
 
 fn minimax_login_message(event: MinimaxLoginEvent) -> Message {
     MinimaxLoginFlow::wrap_event(event)
+}
+
+fn vibe_login_message(event: VibeLoginEvent) -> Message {
+    VibeLoginFlow::wrap_event(event)
 }
 
 fn zai_login_message(event: ZaiLoginEvent) -> Message {
@@ -567,6 +572,82 @@ fn minimax_login_status(login: &MinimaxLoginState) -> String {
             .error
             .clone()
             .unwrap_or_else(|| fl!("minimax-login-failed")),
+    }
+}
+
+pub(super) fn vibe_login_controls(
+    login: Option<&VibeLoginState>,
+    enabled: bool,
+) -> Element<'_, Message> {
+    let Some(login) = login else {
+        return account_add_button(
+            fl!("account-add"),
+            enabled.then_some(Message::StartLogin(crate::model::ProviderId::Vibe)),
+        );
+    };
+
+    let mut content =
+        cosmic::iced::widget::column![widget::text(vibe_login_status(login)).size(13)]
+            .spacing(10)
+            .width(Length::Fill);
+
+    if login.status == VibeLoginStatus::Editing {
+        content = content.push(widget::text(fl!("vibe-api-key-placeholder")).size(12));
+        content = content.push(
+            widget::text_input::secure_input(
+                fl!("vibe-api-key-placeholder"),
+                &login.api_key,
+                Some(vibe_login_message(VibeLoginEvent::ApiKeyVisibilityToggled)),
+                !login.api_key_visible,
+            )
+            .on_input(|api_key| vibe_login_message(VibeLoginEvent::ApiKeyChanged(api_key)))
+            .on_submit(|_| vibe_login_message(VibeLoginEvent::Saved))
+            .width(Length::Fill),
+        );
+        if login.api_key_from_opencode {
+            content =
+                content.push(widget::text(fl!("vibe-api-key-imported-from-opencode")).size(12));
+        }
+        content = content.push(widget::text(fl!("account-label")).size(12));
+        content = content.push(
+            widget::text_input(fl!("account-label"), &login.label)
+                .on_input(|label| vibe_login_message(VibeLoginEvent::LabelChanged(label)))
+                .width(Length::Fill),
+        );
+        content = content.push(
+            row![
+                widget::button::standard(fl!("account-add"))
+                    .on_press_maybe(enabled.then_some(vibe_login_message(VibeLoginEvent::Saved))),
+                widget::button::text(fl!("account-cancel")).on_press_maybe(
+                    enabled.then_some(Message::CancelLogin(crate::model::ProviderId::Vibe))
+                ),
+            ]
+            .spacing(8),
+        );
+    } else {
+        content = content.push(
+            row![
+                widget::button::text(fl!("account-add-another")).on_press_maybe(
+                    enabled.then_some(Message::StartLogin(crate::model::ProviderId::Vibe))
+                ),
+                widget::button::text(fl!("account-dismiss")).on_press_maybe(
+                    enabled.then_some(Message::CancelLogin(crate::model::ProviderId::Vibe))
+                ),
+            ]
+            .spacing(8),
+        );
+    }
+
+    Element::from(content)
+}
+
+fn vibe_login_status(login: &VibeLoginState) -> String {
+    match login.status {
+        VibeLoginStatus::Editing => fl!("vibe-login-editing"),
+        VibeLoginStatus::Failed => login
+            .error
+            .clone()
+            .unwrap_or_else(|| fl!("vibe-login-failed")),
     }
 }
 

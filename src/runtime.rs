@@ -616,16 +616,16 @@ mod tests {
     }
 
     #[test]
-    fn load_initial_state_includes_grok_in_canonical_order() {
+    fn load_initial_state_includes_vibe_in_canonical_order() {
         let config = Config::default();
         let state = load_initial_state(
             &config,
             &crate::detection::DetectionSnapshot::default(),
             None,
         );
-        assert!(state.provider(ProviderId::Grok).is_some());
+        assert!(state.provider(ProviderId::Vibe).is_some());
         let last_provider = state.providers.last().map(|p| p.provider);
-        assert_eq!(last_provider, Some(ProviderId::Grok));
+        assert_eq!(last_provider, Some(ProviderId::Vibe));
     }
 
     #[test]

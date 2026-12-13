@@ -292,6 +292,83 @@ fn panel_cells_fall_back_to_each_providers_legacy_snapshot() {
     );
 }
 
+#[test]
+fn panel_cells_track_auto_pinned_and_stale_pinned_quota_groups() {
+    let mut state = AppState::empty();
+    let mut account = ProviderAccountRuntimeState::empty(
+        ProviderId::Antigravity,
+        "antigravity-1",
+        "user@example.com",
+    );
+    account.snapshot = Some(UsageSnapshot {
+        provider: ProviderId::Antigravity,
+        source: "OAuth".to_string(),
+        updated_at: Utc::now(),
+        headline: UsageHeadline(0),
+        windows: vec![
+            UsageWindow {
+                label: "Weekly Limit".to_string(),
+                used_percent: 12.0,
+                reset_at: None,
+                window_seconds: Some(7 * 24 * 3600),
+                reset_description: None,
+                group: Some("Gemini Models".to_string()),
+            },
+            UsageWindow {
+                label: "Five Hour Limit".to_string(),
+                used_percent: 8.0,
+                reset_at: None,
+                window_seconds: Some(5 * 3600),
+                reset_description: None,
+                group: Some("Gemini Models".to_string()),
+            },
+            UsageWindow {
+                label: "Five Hour Limit".to_string(),
+                used_percent: 45.0,
+                reset_at: None,
+                window_seconds: Some(5 * 3600),
+                reset_description: None,
+                group: Some("Claude and GPT models".to_string()),
+            },
+            UsageWindow {
+                label: "Weekly Limit".to_string(),
+                used_percent: 30.0,
+                reset_at: None,
+                window_seconds: Some(7 * 24 * 3600),
+                reset_description: None,
+                group: Some("Claude and GPT models".to_string()),
+            },
+        ],
+        provider_cost: None,
+        extra_usage: None,
+        identity: ProviderIdentity::default(),
+    });
+    state.upsert_account(account);
+
+    let mut config = Config {
+        panel_antigravity_account_ids: vec!["antigravity-1".to_string()],
+        usage_amount_format: UsageAmountFormat::Used,
+        ..Config::default()
+    };
+
+    assert_eq!(
+        panel_cells(&state, &config)[0].layout,
+        AppletBarLayout::two_bar(45.0, 30.0)
+    );
+
+    config.toggle_pinned_quota_group(ProviderId::Antigravity, "Gemini Models".to_string());
+    assert_eq!(
+        panel_cells(&state, &config)[0].layout,
+        AppletBarLayout::two_bar(8.0, 12.0)
+    );
+
+    config.toggle_pinned_quota_group(ProviderId::Antigravity, "Nonexistent Group".to_string());
+    assert_eq!(
+        panel_cells(&state, &config)[0].layout,
+        AppletBarLayout::two_bar(45.0, 30.0)
+    );
+}
+
 fn state_with_account_percents(percents: &[f32]) -> AppState {
     let mut state = AppState::empty();
     let selected_account_ids = percents

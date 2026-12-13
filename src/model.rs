@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 pub const STALE_THRESHOLD: chrono::Duration = chrono::Duration::minutes(10);
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderId {
     Codex,
@@ -126,6 +126,8 @@ pub struct AppletWindows<'a> {
     pub secondary: Option<&'a UsageWindow>,
 }
 
+const FIVE_HOUR_WINDOW_SECONDS: i64 = 5 * 3600;
+
 impl UsageSnapshot {
     #[must_use]
     pub fn headline_window(&self) -> Option<&UsageWindow> {
@@ -133,30 +135,102 @@ impl UsageSnapshot {
     }
 
     #[must_use]
+    pub fn pinnable_groups(&self) -> Vec<&str> {
+        if self.provider == ProviderId::Cursor {
+            return Vec::new();
+        }
+        let mut groups = Vec::new();
+        for window in &self.windows {
+            if let Some(group) = window.group.as_deref().filter(|g| !g.is_empty())
+                && !groups.contains(&group)
+            {
+                groups.push(group);
+            }
+        }
+        if groups.len() < 2 {
+            return Vec::new();
+        }
+        groups
+    }
+
+    #[must_use]
+    pub fn selected_applet_group(&self, pinned_group: Option<&str>) -> Option<&str> {
+        let groups = self.pinnable_groups();
+        if groups.is_empty() {
+            return None;
+        }
+        if let Some(pinned) = pinned_group
+            && let Some(&matched) = groups.iter().find(|&&group| group == pinned)
+        {
+            return Some(matched);
+        }
+        groups
+            .into_iter()
+            .enumerate()
+            .max_by(|(idx_a, group_a), (idx_b, group_b)| {
+                self.group_peak_used(group_a)
+                    .total_cmp(&self.group_peak_used(group_b))
+                    .then_with(|| idx_b.cmp(idx_a))
+            })
+            .map(|(_, group)| group)
+    }
+
+    #[must_use]
     pub fn applet_windows(&self) -> Option<AppletWindows<'_>> {
+        self.applet_windows_for_group(None)
+    }
+
+    #[must_use]
+    pub fn applet_windows_for_group(
+        &self,
+        pinned_group: Option<&str>,
+    ) -> Option<AppletWindows<'_>> {
         if self.provider == ProviderId::Cursor {
             return self.windows.first().map(|primary| AppletWindows {
                 primary,
                 secondary: self.windows.get(2).or_else(|| self.windows.get(1)),
             });
         }
-        if self.provider == ProviderId::Antigravity {
-            let five_hour: Vec<&UsageWindow> = self
-                .windows
-                .iter()
-                .filter(|window| window.window_seconds == Some(5 * 3600))
-                .collect();
-            if let [primary, secondary, ..] = five_hour.as_slice() {
-                return Some(AppletWindows {
-                    primary,
-                    secondary: Some(secondary),
-                });
-            }
+        if let Some(group) = self.selected_applet_group(pinned_group) {
+            return self.applet_windows_within_group(group);
         }
         self.windows.first().map(|primary| AppletWindows {
             primary,
             secondary: self.windows.get(1),
         })
+    }
+
+    fn group_peak_used(&self, group: &str) -> f32 {
+        self.windows
+            .iter()
+            .filter(|window| window.group.as_deref() == Some(group))
+            .map(|window| window.used_percent)
+            .fold(0.0_f32, f32::max)
+    }
+
+    fn applet_windows_within_group(&self, group: &str) -> Option<AppletWindows<'_>> {
+        let mut indexed: Vec<(usize, &UsageWindow)> = self
+            .windows
+            .iter()
+            .enumerate()
+            .filter(|(_, window)| window.group.as_deref() == Some(group))
+            .collect();
+        if indexed.is_empty() {
+            return None;
+        }
+        indexed.sort_by_key(|(idx, window)| (window.window_seconds.unwrap_or(i64::MAX), *idx));
+        let primary_pos = indexed
+            .iter()
+            .position(|(_, window)| window.window_seconds == Some(FIVE_HOUR_WINDOW_SECONDS))
+            .unwrap_or(0);
+        let primary = indexed[primary_pos].1;
+        let secondary = indexed
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(pos, _)| *pos != primary_pos)
+            .map(|(_, (_, window))| *window);
+        Some(AppletWindows { primary, secondary })
     }
 }
 
@@ -455,22 +529,122 @@ mod tests {
         }
     }
 
-    #[test]
-    fn antigravity_applet_selects_two_five_hour_windows_in_order() {
-        let mut snap = snapshot(ProviderId::Antigravity);
-        snap.windows = vec![
-            weekly_window("Gemini Weekly"),
-            five_hour_window("Gemini 5h"),
-            weekly_window("3p Weekly"),
-            five_hour_window("3p 5h"),
-        ];
-        let windows = snap.applet_windows().unwrap();
-        assert_eq!(windows.primary.label, "Gemini 5h");
-        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("3p 5h"));
+    fn grouped_window(
+        label: &str,
+        group: &str,
+        window_seconds: Option<i64>,
+        used_percent: f32,
+    ) -> UsageWindow {
+        UsageWindow {
+            label: label.to_string(),
+            used_percent,
+            reset_at: None,
+            window_seconds,
+            reset_description: None,
+            group: Some(group.to_string()),
+        }
     }
 
     #[test]
-    fn antigravity_applet_falls_back_to_first_two_when_fewer_than_two_five_hour() {
+    fn antigravity_auto_selects_busiest_group_with_five_hour_then_weekly() {
+        let mut snap = snapshot(ProviderId::Antigravity);
+        snap.windows = vec![
+            grouped_window("Gemini Weekly", "Gemini Models", Some(7 * 24 * 3600), 10.0),
+            grouped_window("Gemini 5h", "Gemini Models", Some(5 * 3600), 15.0),
+            grouped_window(
+                "3p Weekly",
+                "Claude and GPT models",
+                Some(7 * 24 * 3600),
+                40.0,
+            ),
+            grouped_window("3p 5h", "Claude and GPT models", Some(5 * 3600), 25.0),
+        ];
+        let windows = snap.applet_windows().unwrap();
+        assert_eq!(windows.primary.label, "3p 5h");
+        assert_eq!(
+            windows.secondary.map(|w| w.label.as_str()),
+            Some("3p Weekly")
+        );
+    }
+
+    #[test]
+    fn antigravity_auto_breaks_ties_by_api_order() {
+        let mut snap = snapshot(ProviderId::Antigravity);
+        snap.windows = vec![
+            grouped_window("Gemini 5h", "Gemini Models", Some(5 * 3600), 0.0),
+            grouped_window("Gemini Weekly", "Gemini Models", Some(7 * 24 * 3600), 0.0),
+            grouped_window("3p 5h", "Claude and GPT models", Some(5 * 3600), 0.0),
+            grouped_window(
+                "3p Weekly",
+                "Claude and GPT models",
+                Some(7 * 24 * 3600),
+                0.0,
+            ),
+        ];
+        let windows = snap.applet_windows().unwrap();
+        assert_eq!(windows.primary.label, "Gemini 5h");
+        assert_eq!(
+            windows.secondary.map(|w| w.label.as_str()),
+            Some("Gemini Weekly")
+        );
+    }
+
+    #[test]
+    fn pinned_group_overrides_busier_group_and_falls_back_when_stale() {
+        let mut snap = snapshot(ProviderId::Antigravity);
+        snap.windows = vec![
+            grouped_window("Gemini Weekly", "Gemini Models", Some(7 * 24 * 3600), 5.0),
+            grouped_window("Gemini 5h", "Gemini Models", Some(5 * 3600), 2.0),
+            grouped_window("3p 5h", "Claude and GPT models", Some(5 * 3600), 80.0),
+            grouped_window(
+                "3p Weekly",
+                "Claude and GPT models",
+                Some(7 * 24 * 3600),
+                60.0,
+            ),
+        ];
+        let pinned = snap
+            .applet_windows_for_group(Some("Gemini Models"))
+            .unwrap();
+        assert_eq!(pinned.primary.label, "Gemini 5h");
+        assert_eq!(
+            pinned.secondary.map(|w| w.label.as_str()),
+            Some("Gemini Weekly")
+        );
+
+        let stale = snap
+            .applet_windows_for_group(Some("Removed Group"))
+            .unwrap();
+        assert_eq!(stale.primary.label, "3p 5h");
+        assert_eq!(stale.secondary.map(|w| w.label.as_str()), Some("3p Weekly"));
+    }
+
+    #[test]
+    fn pinnable_groups_requires_two_groups_and_excludes_cursor() {
+        let mut snap = snapshot(ProviderId::Antigravity);
+        snap.windows = vec![
+            grouped_window("5h", "Gemini Models", Some(5 * 3600), 10.0),
+            grouped_window("Weekly", "Gemini Models", Some(7 * 24 * 3600), 20.0),
+        ];
+        assert!(snap.pinnable_groups().is_empty());
+
+        snap.windows.push(grouped_window(
+            "5h",
+            "Claude and GPT models",
+            Some(5 * 3600),
+            5.0,
+        ));
+        assert_eq!(
+            snap.pinnable_groups(),
+            vec!["Gemini Models", "Claude and GPT models"]
+        );
+
+        snap.provider = ProviderId::Cursor;
+        assert!(snap.pinnable_groups().is_empty());
+    }
+
+    #[test]
+    fn antigravity_applet_falls_back_to_first_two_when_ungrouped() {
         let mut snap = snapshot(ProviderId::Antigravity);
         snap.windows = vec![weekly_window("Weekly"), five_hour_window("5h")];
         let windows = snap.applet_windows().unwrap();

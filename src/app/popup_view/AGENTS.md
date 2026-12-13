@@ -6,6 +6,7 @@ Pure `view` code for the popup window: functions of `AppState`, `Config`, detect
 
 - `../popup_view.rs` (sibling, not in this dir): popup shell (`popup_content`, header, body scroll rules), `ProviderLoginStates` / `DetailSelection` bundles, provider tab row with the 6-icon viewport (`PROVIDER_VIEWPORT_SIZE`), account-pager helpers (`account_page_next/previous`, `clamp_account_page`), shared surface/colour helpers (`component_*`), and shared account action buttons (`account_action_button`, `account_add_button`, `account_import_button`).
 - `detail.rs`: the selected-provider screen: account pager, account header/status badge, usage windows (progress bars with pace markers via `usage_display::usage_meter`; windows sharing a `group` are wrapped by `usage_group_card`), cost/credit sections, empty and login-required states.
+- `group_card.rs`: grouped usage cards (`usage_group_card`) and the panel pin toggle button.
 - `badges.rs`: badge styles, plan badge, account-label truncation.
 - `settings.rs`: `manage_providers_view` (per-provider enable toggles) and thin wrappers delegating to the pages below.
 - `settings/`: general, about, and per-provider account pages.

@@ -198,6 +198,15 @@ panel marks, and re-enabling it does not restore them.
 
 Codex, Claude, Cursor, Antigravity, and Gemini keep at most one account per provider identity. Copilot keeps at most one account per GitHub numeric user id and displays the current GitHub username. Minimax, Z.AI, Kimi, and OpenCode Go use unique user-provided labels and reject duplicate API keys.
 
+### Antigravity
+
+Sign in through Google browser OAuth. YapCap reads subscription tier info from `loadCodeAssist` (`paidTier` when present, falling back to `currentTier`) and grouped model quotas from `retrieveUserQuotaSummary` using a CLI-format `User-Agent` header so both **Gemini Models** and **Claude and GPT models** are returned.
+
+Optional environment overrides:
+
+- `YAPCAP_ANTIGRAVITY_HOST` — override the Code Assist API host (default `cloudcode-pa.googleapis.com`, e.g. `daily-cloudcode-pa.googleapis.com`).
+- `YAPCAP_ANTIGRAVITY_USER_AGENT` — override the Antigravity `User-Agent` header.
+
 ### Grok
 
 Sign in through the browser or explicitly import credentials from `~/.grok/auth.json`. Restore repeats that import for an existing account. YapCap stores its own credential copy under `<state-root>/yapcap/grok-accounts/<id>/` and refreshes managed tokens without writing back to the CLI. An imported access token without a refresh token eventually requires sign-in or another import. Detection uses the `.grok` directory/auth-file marker; it does not sign you in automatically.
@@ -245,7 +254,7 @@ Configured under **Settings** (the header's gear icon):
 | Logo + percent | Provider icon and the primary panel window as a percentage |
 | Percent only | Primary panel window as a percentage only |
 
-The panel normally uses the first two windows. Cursor shows Total plus API usage; Antigravity uses the first two five-hour model-group windows when available. Without accounts on any enabled provider, the panel shows the YapCap icon.
+The panel normally uses the first two windows. Cursor shows Total plus API usage. For multi-group providers like Antigravity, the panel automatically tracks the quota group with the highest current usage (5-hour top, weekly bottom), or you can click the pin button on a group card in the popup to lock the panel bars to that group. Without accounts on any enabled provider, the panel shows the YapCap icon.
 
 ## Display options
 

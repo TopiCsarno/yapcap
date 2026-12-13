@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use super::USER_AGENT;
 use crate::error::AntigravityError;
 use crate::model::UsageWindow;
 use chrono::{DateTime, Utc};
@@ -60,8 +59,13 @@ pub fn normalize_quota_summary(response: &QuotaSummaryResponse) -> Vec<UsageWind
         buckets.sort_by_key(|bucket| window_rank(bucket.window.as_deref()));
         for bucket in buckets {
             let used_percent = ((1.0 - bucket.remaining_fraction) * 100.0).clamp(0.0, 100.0) as f32;
+            let label = bucket
+                .display_name
+                .strip_suffix(" Remaining")
+                .unwrap_or(&bucket.display_name)
+                .to_string();
             windows.push(UsageWindow {
-                label: bucket.display_name.clone(),
+                label,
                 used_percent,
                 reset_at: bucket.reset_time,
                 window_seconds: window_seconds(bucket.window.as_deref()),
@@ -78,6 +82,7 @@ pub async fn retrieve_user_quota_summary_typed(
     endpoint: &str,
     access_token: &str,
     project: Option<&str>,
+    user_agent: &str,
 ) -> Result<QuotaSummaryResponse, AntigravityError> {
     let body = match project {
         Some(project) => json!({ "project": project }),
@@ -88,7 +93,7 @@ pub async fn retrieve_user_quota_summary_typed(
         .bearer_auth(access_token)
         .header("Content-Type", "application/json")
         .header("Accept", "application/json")
-        .header("User-Agent", USER_AGENT)
+        .header("User-Agent", user_agent)
         .json(&body)
         .send()
         .await
@@ -214,5 +219,20 @@ mod tests {
     fn empty_groups_yield_no_windows() {
         let response = parse_quota_summary(r#"{"groups":[]}"#).unwrap();
         assert!(normalize_quota_summary(&response).is_empty());
+    }
+
+    #[test]
+    fn strips_trailing_remaining_suffix_from_captured_fixture() {
+        let response = load_fixture_named("retrieve_user_quota_remaining_labels_response.json");
+        let windows = normalize_quota_summary(&response);
+        assert_eq!(windows.len(), 4);
+        assert_eq!(windows[0].group.as_deref(), Some("Gemini Models"));
+        assert_eq!(windows[0].label, "Five Hour Limit");
+        assert_eq!(windows[1].group.as_deref(), Some("Gemini Models"));
+        assert_eq!(windows[1].label, "Weekly Limit");
+        assert_eq!(windows[2].group.as_deref(), Some("Claude and GPT models"));
+        assert_eq!(windows[2].label, "Five Hour Limit");
+        assert_eq!(windows[3].group.as_deref(), Some("Claude and GPT models"));
+        assert_eq!(windows[3].label, "Weekly Limit");
     }
 }

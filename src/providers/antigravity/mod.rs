@@ -31,22 +31,62 @@ pub const DEFAULT_CLIENT_SECRET: &str = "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";
 pub const SCOPE: &str = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/aicode";
 
 pub const IDE_TYPE: &str = "ANTIGRAVITY";
-pub const USER_AGENT: &str = "antigravity";
+pub const DEFAULT_USER_AGENT: &str = "antigravity/cli/1.5.29";
 
 const HOST_ENV: &str = "YAPCAP_ANTIGRAVITY_HOST";
 const CLIENT_ID_ENV: &str = "YAPCAP_ANTIGRAVITY_CLIENT_ID";
 const CLIENT_SECRET_ENV: &str = "YAPCAP_ANTIGRAVITY_CLIENT_SECRET";
+const USER_AGENT_ENV: &str = "YAPCAP_ANTIGRAVITY_USER_AGENT";
 
 fn env_override(key: &str, default: &'static str) -> Cow<'static, str> {
     match std::env::var(key) {
-        Ok(value) if !value.trim().is_empty() => Cow::Owned(value),
-        _ => Cow::Borrowed(default),
+        Ok(value) => {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                Cow::Borrowed(default)
+            } else {
+                Cow::Owned(trimmed.to_string())
+            }
+        }
+        Err(_) => Cow::Borrowed(default),
     }
 }
 
 #[must_use]
 pub fn host() -> Cow<'static, str> {
     env_override(HOST_ENV, DEFAULT_HOST)
+}
+
+#[must_use]
+pub fn user_agent() -> Cow<'static, str> {
+    let candidate = env_override(USER_AGENT_ENV, DEFAULT_USER_AGENT);
+    if reqwest::header::HeaderValue::from_str(candidate.as_ref()).is_ok() {
+        candidate
+    } else {
+        warn!(
+            env = USER_AGENT_ENV,
+            "ignoring invalid Antigravity User-Agent override"
+        );
+        Cow::Borrowed(DEFAULT_USER_AGENT)
+    }
+}
+
+#[must_use]
+pub(crate) fn effective_tier_id(load: &code_assist::LoadCodeAssist) -> Option<String> {
+    let paid = load
+        .paid_tier_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty());
+    let current = load
+        .tier_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty());
+    match paid {
+        Some(id) if id != "free-tier" => Some(id.to_string()),
+        _ => current.or(paid).map(str::to_string),
+    }
 }
 
 #[must_use]
@@ -72,6 +112,7 @@ struct FetchEndpoints {
     load_code_assist: String,
     retrieve_user_quota: String,
     token: String,
+    user_agent: String,
 }
 
 impl Default for FetchEndpoints {
@@ -80,6 +121,7 @@ impl Default for FetchEndpoints {
             load_code_assist: load_code_assist_url(),
             retrieve_user_quota: retrieve_user_quota_summary_url(),
             token: google_oauth::TOKEN_ENDPOINT.to_string(),
+            user_agent: user_agent().into_owned(),
         }
     }
 }
@@ -113,18 +155,31 @@ async fn fetch_at(
     }
 
     let mut refreshed_once = false;
-    let load =
-        match load_code_assist(client, &endpoints.load_code_assist, &tokens.access_token).await {
-            Ok(load) => load,
-            Err(AntigravityError::Unauthorized) => {
-                tokens = reactive_refresh(client, &endpoints.token, &storage, account_id, &tokens)
-                    .await?;
-                refreshed_once = true;
-                load_code_assist(client, &endpoints.load_code_assist, &tokens.access_token).await?
-            }
-            Err(other) => return Err(other),
-        };
-    let tier_id = load.tier_id.clone().unwrap_or_default();
+    let load = match load_code_assist(
+        client,
+        &endpoints.load_code_assist,
+        &tokens.access_token,
+        &endpoints.user_agent,
+    )
+    .await
+    {
+        Ok(load) => load,
+        Err(AntigravityError::Unauthorized) => {
+            tokens =
+                reactive_refresh(client, &endpoints.token, &storage, account_id, &tokens).await?;
+            refreshed_once = true;
+            load_code_assist(
+                client,
+                &endpoints.load_code_assist,
+                &tokens.access_token,
+                &endpoints.user_agent,
+            )
+            .await?
+        }
+        Err(other) => return Err(other),
+    };
+    let effective_tier = effective_tier_id(&load);
+    let tier_id = effective_tier.as_deref().unwrap_or_default();
     let project = load.cloudaicompanion_project.clone();
 
     let summary = match quota::retrieve_user_quota_summary_typed(
@@ -132,6 +187,7 @@ async fn fetch_at(
         &endpoints.retrieve_user_quota,
         &tokens.access_token,
         project.as_deref(),
+        &endpoints.user_agent,
     )
     .await
     {
@@ -144,6 +200,7 @@ async fn fetch_at(
                 &endpoints.retrieve_user_quota,
                 &tokens.access_token,
                 project.as_deref(),
+                &endpoints.user_agent,
             )
             .await?
         }
@@ -161,10 +218,10 @@ async fn fetch_at(
         .load_metadata(account_id)
         .map_err(|e| AntigravityError::AccountStorage(e.to_string()))?;
     let email = Some(metadata.email.clone()).filter(|email| !email.is_empty());
-    let plan = plan_label::plan_label(&tier_id).to_string();
+    let plan = plan_label::plan_label(tier_id).to_string();
 
     let mut updated_metadata = metadata.clone();
-    updated_metadata.antigravity_last_tier_id = load.tier_id.clone();
+    updated_metadata.antigravity_last_tier_id = effective_tier;
     updated_metadata.updated_at = now;
     if let Err(error) = storage.save_metadata(account_id, &updated_metadata) {
         warn!(account_id, error = %error, "antigravity metadata save failed");
@@ -203,8 +260,9 @@ async fn load_code_assist(
     client: &reqwest::Client,
     endpoint: &str,
     access_token: &str,
+    user_agent: &str,
 ) -> Result<code_assist::LoadCodeAssist, AntigravityError> {
-    code_assist::load_code_assist_typed(client, endpoint, IDE_TYPE, access_token, Some(USER_AGENT))
+    code_assist::load_code_assist_typed(client, endpoint, IDE_TYPE, access_token, Some(user_agent))
         .await
         .map_err(map_load_error)
 }
@@ -319,6 +377,7 @@ mod tests {
             load_code_assist: format!("{base}/load"),
             retrieve_user_quota: format!("{base}/quota"),
             token: format!("{base}/token"),
+            user_agent: DEFAULT_USER_AGENT.to_string(),
         }
     }
 
@@ -418,10 +477,123 @@ mod tests {
         assert!(
             requests[0]
                 .to_ascii_lowercase()
-                .contains("user-agent: antigravity")
+                .contains(&format!("user-agent: {}", DEFAULT_USER_AGENT))
+        );
+        assert!(
+            requests[1]
+                .to_ascii_lowercase()
+                .contains(&format!("user-agent: {}", DEFAULT_USER_AGENT))
         );
         let meta = storage.load_metadata(&account_id).unwrap();
         assert_eq!(meta.antigravity_last_tier_id.as_deref(), Some("free-tier"));
+    }
+
+    #[tokio::test]
+    async fn fetch_detects_pro_plan_from_paid_tier_and_propagates_user_agent_override() {
+        let overridden_ua = {
+            let mut env = crate::test_support::test_env();
+            env.set(USER_AGENT_ENV, "  antigravity/cli/9.9.9  ");
+            user_agent().into_owned()
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let storage = ProviderAccountStorage::new(temp.path());
+        let (account_id, account_dir) = create_account(&storage, Utc::now() + Duration::hours(1));
+        let (base, handle) = server(vec![
+            MockResponse {
+                method: "POST",
+                path: "/load",
+                status: 200,
+                body: r#"{"currentTier":{"id":"free-tier"},"paidTier":{"id":"g1-pro-tier"}}"#
+                    .to_string(),
+            },
+            MockResponse {
+                method: "POST",
+                path: "/quota",
+                status: 200,
+                body: quota_body(),
+            },
+        ])
+        .await;
+
+        let mut fetch_endpoints = endpoints(&base);
+        fetch_endpoints.user_agent = overridden_ua;
+        let snapshot = fetch_at(
+            &reqwest::Client::new(),
+            &account_id,
+            account_dir,
+            fetch_endpoints,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(snapshot.identity.plan.as_deref(), Some("Pro"));
+        let requests = handle.await.unwrap();
+        assert!(
+            requests[0]
+                .to_ascii_lowercase()
+                .contains("user-agent: antigravity/cli/9.9.9")
+        );
+        assert!(
+            requests[1]
+                .to_ascii_lowercase()
+                .contains("user-agent: antigravity/cli/9.9.9")
+        );
+        let meta = storage.load_metadata(&account_id).unwrap();
+        assert_eq!(
+            meta.antigravity_last_tier_id.as_deref(),
+            Some("g1-pro-tier")
+        );
+    }
+
+    #[test]
+    fn effective_tier_prefers_paid_unless_free_then_falls_back_to_current() {
+        let pro = code_assist::LoadCodeAssist {
+            tier_id: Some("free-tier".to_string()),
+            paid_tier_id: Some("g1-pro-tier".to_string()),
+            cloudaicompanion_project: None,
+        };
+        assert_eq!(effective_tier_id(&pro).as_deref(), Some("g1-pro-tier"));
+
+        let free_paid_with_standard_current = code_assist::LoadCodeAssist {
+            tier_id: Some("standard-tier".to_string()),
+            paid_tier_id: Some("free-tier".to_string()),
+            cloudaicompanion_project: None,
+        };
+        assert_eq!(
+            effective_tier_id(&free_paid_with_standard_current).as_deref(),
+            Some("standard-tier")
+        );
+
+        let only_free_paid = code_assist::LoadCodeAssist {
+            tier_id: None,
+            paid_tier_id: Some("free-tier".to_string()),
+            cloudaicompanion_project: None,
+        };
+        assert_eq!(
+            effective_tier_id(&only_free_paid).as_deref(),
+            Some("free-tier")
+        );
+    }
+
+    #[test]
+    fn invalid_user_agent_override_falls_back_to_default() {
+        let mut env = crate::test_support::test_env();
+        env.set(USER_AGENT_ENV, "bad\nheader");
+        assert_eq!(user_agent(), DEFAULT_USER_AGENT);
+    }
+
+    #[test]
+    fn host_override_is_trimmed_and_applied_to_endpoint_urls() {
+        let mut env = crate::test_support::test_env();
+        env.set(HOST_ENV, "  daily-cloudcode-pa.googleapis.com  ");
+        assert_eq!(
+            load_code_assist_url(),
+            "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist"
+        );
+        assert_eq!(
+            retrieve_user_quota_summary_url(),
+            "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
+        );
     }
 
     #[tokio::test]

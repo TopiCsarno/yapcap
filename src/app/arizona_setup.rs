@@ -53,12 +53,15 @@ async fn open_setup() -> io::Result<()> {
 }
 
 fn write_setup(root: &Path) -> io::Result<PathBuf> {
+    let firefox = root.join("arizona");
     let chrome = root.join("arizona-chrome");
-    write_chrome_extension(&chrome)?;
+    write_extension(&firefox, FIREFOX_MANIFEST)?;
+    write_extension(&chrome, &chrome_manifest()?)?;
     let xpi = root.join(SIGNED_XPI_NAME);
     write_if_changed(&xpi, SIGNED_XPI)?;
     let html = SETUP_PAGE
         .replace("__YAPCAP_ARIZONA_XPI_NAME__", SIGNED_XPI_NAME)
+        .replace("__YAPCAP_ARIZONA_FIREFOX_PATH__", &escape_path(&firefox)?)
         .replace("__YAPCAP_ARIZONA_CHROME_PATH__", &escape_path(&chrome)?);
     let page = root.join("setup.html");
     write_if_changed(&page, html.as_bytes())?;
@@ -76,12 +79,12 @@ fn chrome_manifest() -> io::Result<Vec<u8>> {
     serde_json::to_vec_pretty(&manifest).map_err(io::Error::other)
 }
 
-fn write_chrome_extension(extension: &Path) -> io::Result<()> {
+fn write_extension(extension: &Path, manifest: &[u8]) -> io::Result<()> {
     fs::create_dir_all(extension)?;
     for (name, contents) in EXTENSION_FILES {
         write_if_changed(&extension.join(name), contents)?;
     }
-    write_if_changed(&extension.join("manifest.json"), &chrome_manifest()?)
+    write_if_changed(&extension.join("manifest.json"), manifest)
 }
 
 fn escape_path(path: &Path) -> io::Result<String> {
@@ -123,10 +126,13 @@ mod tests {
         let xpi = root.join(SIGNED_XPI_NAME);
         assert_eq!(fs::read(&xpi).unwrap(), SIGNED_XPI);
         assert!(html.contains(&format!("href=\"{SIGNED_XPI_NAME}\"")));
+        assert!(html.contains("Browser Setup &amp; &quot;test&quot; Ł/arizona/manifest.json"));
         assert!(html.contains("Browser Setup &amp; &quot;test&quot; Ł/arizona-chrome"));
         assert!(!html.contains("__YAPCAP_ARIZONA_"));
+        let firefox_path = root.join("arizona/manifest.json");
         let chrome_path = root.join("arizona-chrome/manifest.json");
-        let firefox: serde_json::Value = serde_json::from_slice(FIREFOX_MANIFEST).unwrap();
+        let firefox: serde_json::Value =
+            serde_json::from_slice(&fs::read(&firefox_path).unwrap()).unwrap();
         let chrome: serde_json::Value =
             serde_json::from_slice(&fs::read(&chrome_path).unwrap()).unwrap();
         assert_eq!(
@@ -139,16 +145,20 @@ mod tests {
         assert!(chrome.get("browser_specific_settings").is_none());
         assert_eq!(chrome["host_permissions"], firefox["host_permissions"]);
         assert_eq!(chrome["content_scripts"], firefox["content_scripts"]);
-        for (name, contents) in EXTENSION_FILES {
-            assert_eq!(
-                fs::read(root.join("arizona-chrome").join(name)).unwrap(),
-                *contents
-            );
+        for directory in ["arizona", "arizona-chrome"] {
+            for (name, contents) in EXTENSION_FILES {
+                assert_eq!(
+                    fs::read(root.join(directory).join(name)).unwrap(),
+                    *contents
+                );
+            }
         }
+        fs::write(&firefox_path, b"old").unwrap();
         fs::write(&xpi, b"old").unwrap();
         fs::write(&chrome_path, b"old").unwrap();
         write_setup(&root).unwrap();
         assert_eq!(fs::read(xpi).unwrap(), SIGNED_XPI);
+        assert_eq!(fs::read(firefox_path).unwrap(), FIREFOX_MANIFEST);
         assert_eq!(fs::read(chrome_path).unwrap(), chrome_manifest().unwrap());
     }
 }

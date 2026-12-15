@@ -20,6 +20,24 @@
   <section aria-labelledby="firefox">
     <h2 id="firefox">Firefox and Zen</h2>
     <p><a href="__YAPCAP_ARIZONA_XPI_NAME__">Install the Mozilla-signed extension</a> and approve the browser prompt.</p>
+    <details>
+      <summary>Load temporarily in Firefox</summary>
+      <ol>
+        <li>Paste this address into a new Firefox tab.
+          <div class="field">
+            <input aria-label="Firefox setup address" value="about:debugging#/runtime/this-firefox" readonly spellcheck="false">
+            <button type="button" aria-label="Copy Firefox setup address">Copy address</button>
+          </div>
+        </li>
+        <li>Click <strong>Load Temporary Add-on</strong> and paste this file path into the file picker.
+          <div class="field">
+            <input aria-label="Firefox extension manifest path" id="manifest-path" value="__YAPCAP_ARIZONA_FIREFOX_PATH__/manifest.json" readonly spellcheck="false">
+            <button type="button" aria-label="Copy Firefox extension manifest path">Copy path</button>
+          </div>
+        </li>
+      </ol>
+      <p>Firefox removes temporary add-ons when it restarts.</p>
+    </details>
   </section>
   <section aria-labelledby="chrome">
     <h2 id="chrome">Chrome</h2>

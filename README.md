@@ -164,10 +164,12 @@ Download packages from the [latest release](https://github.com/TopiCsarno/yapcap
 
 ### From source
 
+Build this fork from source to use Arizona AI Assistant.
+
 Requires COSMIC development dependencies, a Rust toolchain, and `just`. The [CI workflow](.github/workflows/ci.yml) lists the system packages used for Ubuntu builds. `just install` installs under `~/.local` and adds YapCap to the panel configuration.
 
 ```bash
-git clone https://github.com/TopiCsarno/yapcap
+git clone https://github.com/uutzinger/yapcap
 cd yapcap
 just install
 ```
@@ -194,7 +196,7 @@ just install
 
 ## Accounts
 
-Providers with managed accounts support multiple accounts. Select its popup tab and open **Manage accounts** on the account card, or use the setup action when no account has been added yet.
+Providers with managed accounts support multiple accounts. Select its popup tab and open **Manage accounts** on the account card, or use the setup action when no account has been added yet. Arizona AI Assistant uses your signed-in browser session.
 
 - **Add account** — starts Codex, Claude, Antigravity, Gemini, or Grok browser OAuth, GitHub Copilot device login, Minimax/Z.AI/Kimi/OpenCode Go API-key entry, or Cursor IDE scanning. Claude asks you to paste the browser's authorization code back into YapCap. Grok also offers explicit import from the Grok CLI.
 - **Switch account** — select an account row or use the account card's arrows to change the active account shown in the popup. This does not switch the host tool's account or its Active badge.

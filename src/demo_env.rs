@@ -102,7 +102,9 @@ pub fn apply_config(config: &mut Config) {
     config.selected_zai_account_ids = vec![ZAI_PRIMARY_ID.to_string()];
     for provider in ProviderId::ALL {
         let selected_ids = config.selected_account_ids(provider).to_vec();
-        *config.panel_account_ids_mut(provider) = selected_ids;
+        if let Some(ids) = config.panel_account_ids_mut(provider) {
+            *ids = selected_ids;
+        }
     }
 }
 
@@ -138,7 +140,9 @@ pub fn strip_leaked_state(config: &mut Config) -> bool {
         &account.id
     });
     for provider in ProviderId::ALL {
-        changed |= strip_ids(config.panel_account_ids_mut(provider));
+        if let Some(ids) = config.panel_account_ids_mut(provider) {
+            changed |= strip_ids(ids);
+        }
     }
     changed
 }
@@ -161,6 +165,9 @@ pub fn apply(config: &Config, state: &mut AppState) {
     }
     state.provider_accounts.clear();
     for provider in ProviderId::ALL {
+        if provider == ProviderId::Arizona {
+            continue;
+        }
         if !state.provider(provider).is_some_and(|entry| entry.enabled) {
             state.upsert_provider(ProviderRuntimeState::disabled(provider));
             continue;
@@ -209,7 +216,7 @@ fn demo_system_active_account_id(provider: ProviderId) -> Option<String> {
         ProviderId::Antigravity => return None,
         ProviderId::OpenCodeGo => return None,
         ProviderId::Grok => return None,
-        ProviderId::Zai => return None,
+        ProviderId::Zai | ProviderId::Arizona => return None,
         ProviderId::CommandCode => return None,
     };
     Some(id.to_string())
@@ -229,6 +236,7 @@ fn demo_source(provider: ProviderId) -> String {
         ProviderId::OpenCodeGo => "API Key".to_string(),
         ProviderId::Zai => "API Key".to_string(),
         ProviderId::CommandCode => "API Key".to_string(),
+        ProviderId::Arizona => "Browser dashboard".to_string(),
     }
 }
 
@@ -424,6 +432,7 @@ fn demo_runtime_accounts(provider: ProviderId) -> Vec<ProviderAccountRuntimeStat
                 snapshot: snapshot_zai_primary(),
             },
         )],
+        ProviderId::Arizona => Vec::new(),
     }
 }
 
@@ -1392,18 +1401,23 @@ mod tests {
         assert_eq!(config.selected_antigravity_account_ids.len(), 1);
         assert_eq!(config.selected_opencode_go_account_ids.len(), 1);
         assert_eq!(config.selected_zai_account_ids.len(), 1);
-        for provider in ProviderId::ALL {
+        for provider in ProviderId::ALL
+            .into_iter()
+            .filter(|id| *id != ProviderId::Arizona)
+        {
             assert_eq!(
                 config.panel_account_ids(provider),
                 config.selected_account_ids(provider)
             );
-        }
-        for provider in ProviderId::ALL {
             assert_eq!(
                 config.provider_enablement(provider),
                 ProviderEnablement::Enabled
             );
         }
+        assert_eq!(
+            config.provider_enablement(ProviderId::Arizona),
+            ProviderEnablement::Auto
+        );
         assert_eq!(
             config.provider_visibility_mode,
             ProviderVisibilityMode::UserManaged
@@ -1435,13 +1449,6 @@ mod tests {
         }
 
         for provider in ProviderId::ALL {
-            let selected = config.selected_account_ids(provider);
-            assert!(
-                !selected.is_empty(),
-                "{} should have demo accounts selected",
-                provider.label()
-            );
-            assert_eq!(config.panel_account_ids(provider), selected);
             let managed_ids: Vec<&String> = match provider {
                 ProviderId::Codex => config
                     .codex_managed_accounts
@@ -1491,7 +1498,15 @@ mod tests {
                     .iter()
                     .map(|a| &a.id)
                     .collect(),
+                ProviderId::Arizona => continue,
             };
+            let selected = config.selected_account_ids(provider);
+            assert!(
+                !selected.is_empty(),
+                "{} should have demo accounts selected",
+                provider.label()
+            );
+            assert_eq!(config.panel_account_ids(provider), selected);
             for id in selected {
                 assert!(
                     managed_ids.contains(&id),
@@ -1517,7 +1532,10 @@ mod tests {
             std::env::remove_var(DEMO_ENV);
         }
 
-        for provider in ProviderId::ALL {
+        for provider in ProviderId::ALL
+            .into_iter()
+            .filter(|id| *id != ProviderId::Arizona)
+        {
             assert!(
                 state.provider(provider).is_some_and(|entry| entry.enabled),
                 "{} should be enabled in demo mode",

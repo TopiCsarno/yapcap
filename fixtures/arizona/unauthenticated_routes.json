@@ -1,0 +1,39 @@
+{
+  "observed_on": "2026-10-25",
+  "authentication": "none",
+  "base_url": "https://ai-assistant.responsibleai.arizona.edu",
+  "observations": [
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "follow_redirects": false,
+      "status": 401,
+      "content_type": "application/json",
+      "body_fixture": "models_missing_key_401.json"
+    },
+    {
+      "method": "GET",
+      "path": "/key/info",
+      "follow_redirects": false,
+      "status": 302,
+      "content_type": "text/html",
+      "redirect_origin": "https://shibboleth.arizona.edu",
+      "redirect_path": "/idp/profile/oidc/authorize"
+    },
+    {
+      "method": "GET",
+      "path": "/openapi.json",
+      "follow_redirects": false,
+      "status": 302,
+      "content_type": "text/html",
+      "redirect_origin": "https://shibboleth.arizona.edu",
+      "redirect_path": "/idp/profile/oidc/authorize"
+    },
+    {
+      "method": "GET",
+      "path": "/home",
+      "follow_redirects": true,
+      "result": "Arizona WebAuth login page; no authenticated dashboard content retrieved"
+    }
+  ]
+}

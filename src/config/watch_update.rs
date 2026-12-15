@@ -47,6 +47,7 @@ impl Config {
             "command_code_enablement" => {
                 self.command_code_enablement = update.command_code_enablement;
             }
+            "arizona_enablement" => self.arizona_enablement = update.arizona_enablement,
             "log_level" => self.log_level.clone_from(&update.log_level),
             _ => return false,
         }

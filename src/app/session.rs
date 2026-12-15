@@ -48,7 +48,7 @@ pub(super) fn start_login(app: &mut AppModel, provider: ProviderId) -> Task<Mess
         ProviderId::OpenCodeGo => login::start_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::start_login::<login::GrokLoginFlow>(app),
         ProviderId::CommandCode => login::start_login::<login::CommandCodeLoginFlow>(app),
-        ProviderId::Cursor => Task::none(),
+        ProviderId::Cursor | ProviderId::Arizona => Task::none(),
     }
 }
 
@@ -102,7 +102,7 @@ pub(super) fn cancel_login(app: &mut AppModel, provider: ProviderId) {
         ProviderId::OpenCodeGo => login::cancel_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::cancel_login::<login::GrokLoginFlow>(app),
         ProviderId::CommandCode => login::cancel_login::<login::CommandCodeLoginFlow>(app),
-        ProviderId::Cursor => {}
+        ProviderId::Cursor | ProviderId::Arizona => {}
     }
 }
 
@@ -130,6 +130,7 @@ pub(super) fn reauthenticate(
             login::reauthenticate::<login::CommandCodeLoginFlow>(app, account_id)
         }
         ProviderId::Cursor => app.reauthenticate_cursor_account(account_id),
+        ProviderId::Arizona => Task::none(),
     }
 }
 
@@ -155,7 +156,8 @@ pub(super) fn sync_metadata_after_refresh(app: &mut AppModel, provider: Provider
         | ProviderId::Antigravity
         | ProviderId::OpenCodeGo
         | ProviderId::Grok
-        | ProviderId::CommandCode => {}
+        | ProviderId::CommandCode
+        | ProviderId::Arizona => {}
     }
 }
 

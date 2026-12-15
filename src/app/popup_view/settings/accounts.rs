@@ -78,6 +78,7 @@ pub(super) fn provider_settings_view<'a>(
 
     let login_kind = registry::login_kind(provider_id);
     let (login_controls, login_active) = match login_kind {
+        ProviderLoginKind::BrowserDashboard => return provider_header.into(),
         ProviderLoginKind::Codex => (
             codex_login_controls(
                 logins.codex,

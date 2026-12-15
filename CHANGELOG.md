@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+[Compare this fork with upstream main](https://github.com/TopiCsarno/yapcap/compare/main...uutzinger:yapcap:main)
+
 ### Added
+
+- **Fork** — Added the opt-in Arizona AI Assistant provider, with spending and allowance
+  from the signed-in browser dashboard.
+- **Fork** — Opened Arizona browser setup when the provider is enabled. YapCap bundles
+  the Mozilla-signed extension for Firefox and Zen and prepares an unpacked
+  extension for Chrome. Firefox also supports temporary loading. Added a cancel
+  action for pending Arizona refreshes.
 
 - Added Command Code usage tracking with browser sign-in, API-key and explicit
   CLI-credential import accounts, five-hour and weekly quota windows, and an
@@ -18,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credential import/restore, managed accounts, and host Active matching.
 - Added Z.AI Coding Plan usage tracking with managed API keys, five-hour, weekly,
   and optional MCP windows, plus content-aware OpenCode key detection and prefill.
+
+- **Fork** — Added Moonshot Platform API-key support for Kimi accounts with purchased
+  credits. If Kimi Coding rejects the key or returns no usage data, YapCap
+  fetches the Moonshot credits balance and displays it in USD, including zero.
+
+### Fixed
+
+- **Fork** — Fixed the Kimi back button's text contrast in light COSMIC themes.
 
 ## [0.6.0] - 2026-09-03
 
@@ -93,7 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added multi-account usage rendering and concurrent provider refreshes.
 - Added COSMIC configuration persistence and Flatpak packaging.
 
-[Unreleased]: https://github.com/TopiCsarno/yapcap/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/TopiCsarno/yapcap/compare/v0.6.0...uutzinger:yapcap:main
 [0.6.0]: https://github.com/TopiCsarno/yapcap/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/TopiCsarno/yapcap/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/TopiCsarno/yapcap/compare/v0.5.0...v0.5.1

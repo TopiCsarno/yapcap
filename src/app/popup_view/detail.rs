@@ -633,7 +633,7 @@ fn extra_usage_cost_bar(
 fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, Message> {
     if matches!(
         provider,
-        ProviderId::Codex | ProviderId::Grok | ProviderId::CommandCode
+        ProviderId::Codex | ProviderId::Grok | ProviderId::CommandCode | ProviderId::Kimi
     ) {
         return credit_section(cost);
     }
@@ -647,11 +647,7 @@ fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, M
 }
 
 fn credit_section(cost: &ProviderCost) -> Element<'static, Message> {
-    let balance = if cost.used.fract() == 0.0 {
-        format!("{:.0}", cost.used)
-    } else {
-        format!("{:.2}", cost.used)
-    };
+    let balance = currency_format::format_credit_balance(cost);
 
     card(
         column![

@@ -1,25 +1,29 @@
-# Arizona dashboard refresh
+# Arizona AI Assistant browser extension
 
-In YapCap, enable **Arizona AI Assistant** in **Manage providers**. Select the
-Arizona three-bar icon and click **Browser setup**. YapCap copies the bundled
-extension to its local state directory and opens a page with the exact paths
-and copy buttons. Load the extension in the browser that YapCap opens by default.
+## Set up the extension
 
-- In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load
-  Temporary Add-on**, and select the `manifest.json` path shown on the page. Firefox
-  removes a temporary add-on when it restarts.
-- In Chrome, open `chrome://extensions`, enable **Developer mode**, and choose
-  **Load unpacked**. Select the extension folder shown on the page.
+In YapCap, turn on **Arizona AI Assistant** under **Manage providers**. Setup
+opens in your default browser. To open it again, select Arizona's three-bar
+icon and click **Browser setup**.
 
-Return to the Arizona provider and choose **Refresh from browser**. The
-extension opens the Arizona dashboard. If prompted, sign in with NetID in that
-tab. The provider view shows the spending,
-allowance, and time from the last read. The panel displays the corresponding
-usage bar or percentage while Arizona is selected. If several workspace
-balances are visible, consult the dashboard directly.
+- **Firefox 140 or later and compatible Zen releases** — Click **Install the
+  Mozilla-signed extension**, then approve the browser prompt. If the file
+  downloads, open **Add-ons and themes** and choose **Install Add-on From File**
+  from the gear menu.
+- **Chrome** — Open `chrome://extensions`, turn on **Developer mode**, and
+  select **Load unpacked**. Choose the `arizona-chrome` folder shown on the setup
+  page. If Chrome has an older YapCap extension loaded from the `arizona`
+  folder, remove that entry first.
 
-The refresh expires after five minutes. Keep the browser tab open until the
-dashboard has loaded. The extension returns the two displayed amounts over a
-temporary local connection. It checks only the tab opened by the refresh and
-reads only the Arizona dashboard. YapCap keeps the most recent successful
-snapshot in memory until the applet restarts.
+## Refresh your usage
+
+In YapCap, select Arizona and click **Refresh from browser**. Sign in with
+NetID if prompted and leave the dashboard tab open until YapCap shows your
+spending, allowance, and last refresh time. The extension sends the two
+displayed amounts to YapCap on your computer.
+
+If the launch page stays open, check that the extension is enabled in that
+browser profile and has access to `127.0.0.1` and the Arizona AI Assistant site.
+You can click **Cancel refresh** and try again. A pending refresh expires after
+five minutes. If the dashboard shows multiple workspace balances, check the
+relevant balance directly in the dashboard.

@@ -13,6 +13,7 @@ pub(super) fn delete_account(
         deleted = registry::delete_account(provider, account_id, new_config);
         if deleted {
             registry::sync_selected_ids_with_discoveries(new_config, provider);
+            registry::sync_panel_ids_with_discoveries(new_config, provider);
         }
     });
     if !deleted {
@@ -46,6 +47,7 @@ pub(super) fn start_login(app: &mut AppModel, provider: ProviderId) -> Task<Mess
         ProviderId::Antigravity => login::start_login::<login::AntigravityLoginFlow>(app),
         ProviderId::OpenCodeGo => login::start_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::start_login::<login::GrokLoginFlow>(app),
+        ProviderId::CommandCode => login::start_login::<login::CommandCodeLoginFlow>(app),
         ProviderId::Cursor | ProviderId::Arizona => Task::none(),
     }
 }
@@ -99,6 +101,7 @@ pub(super) fn cancel_login(app: &mut AppModel, provider: ProviderId) {
         ProviderId::Antigravity => login::cancel_login::<login::AntigravityLoginFlow>(app),
         ProviderId::OpenCodeGo => login::cancel_login::<login::OpenCodeGoLoginFlow>(app),
         ProviderId::Grok => login::cancel_login::<login::GrokLoginFlow>(app),
+        ProviderId::CommandCode => login::cancel_login::<login::CommandCodeLoginFlow>(app),
         ProviderId::Cursor | ProviderId::Arizona => {}
     }
 }
@@ -123,6 +126,9 @@ pub(super) fn reauthenticate(
             login::reauthenticate::<login::OpenCodeGoLoginFlow>(app, account_id)
         }
         ProviderId::Grok => login::reauthenticate::<login::GrokLoginFlow>(app, account_id),
+        ProviderId::CommandCode => {
+            login::reauthenticate::<login::CommandCodeLoginFlow>(app, account_id)
+        }
         ProviderId::Cursor => app.reauthenticate_cursor_account(account_id),
         ProviderId::Arizona => Task::none(),
     }
@@ -150,6 +156,7 @@ pub(super) fn sync_metadata_after_refresh(app: &mut AppModel, provider: Provider
         | ProviderId::Antigravity
         | ProviderId::OpenCodeGo
         | ProviderId::Grok
+        | ProviderId::CommandCode
         | ProviderId::Arizona => {}
     }
 }
@@ -225,6 +232,22 @@ mod tests {
             let task = delete_account(&mut app, provider, "does-not-exist");
             assert_eq!(task.units(), 0, "{provider:?} should not schedule work");
         }
+    }
+
+    #[test]
+    fn delete_account_prunes_selected_and_panel_ids() {
+        let _env = crate::test_support::test_env();
+        let mut app = test_app();
+        app.config.codex_managed_accounts.push(codex_account());
+        app.config.selected_codex_account_ids = vec!["codex-1".to_string()];
+        app.config.panel_codex_account_ids = vec!["codex-1".to_string()];
+
+        let task = delete_account(&mut app, ProviderId::Codex, "codex-1");
+
+        assert_eq!(task.units(), 0);
+        assert!(app.config.codex_managed_accounts.is_empty());
+        assert!(app.config.selected_codex_account_ids.is_empty());
+        assert!(app.config.panel_codex_account_ids.is_empty());
     }
 
     #[test]

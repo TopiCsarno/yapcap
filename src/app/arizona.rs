@@ -14,7 +14,7 @@ use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use serde::Deserialize;
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 use super::{Message, Task};
 use crate::config::UsageAmountFormat;
@@ -26,12 +26,15 @@ const LAUNCH_PAGE: &str = r#"<!doctype html><html lang="en"><meta charset="utf-8
 <main id="yapcap-arizona-refresh">
 <h1>Refresh Arizona usage in YapCap</h1>
 <p>The YapCap Arizona Dashboard extension opens your dashboard from this page.
-If you are still here, select Browser setup in the Arizona provider in YapCap.
-Load the extension in this browser, then reload this tab.</p></main></html>"#;
+If this page stays open, check that the extension is enabled in this browser profile
+and has access to 127.0.0.1 and the Arizona AI Assistant site.
+Open Browser setup in YapCap for installation steps, then reload this tab
+or cancel the refresh in YapCap and start a new one.</p></main></html>"#;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub(super) struct DashboardState {
     pub waiting: bool,
+    pub cancel: Option<oneshot::Sender<()>>,
     pub setup_error: bool,
     pub error: Option<RefreshError>,
     pub snapshot: Option<(Usage, DateTime<Utc>)>,
@@ -56,6 +59,7 @@ impl DashboardState {
 
 #[derive(Debug, Clone, Copy)]
 pub enum RefreshError {
+    Cancelled,
     Launch,
     Timeout,
     Unreadable,
@@ -77,8 +81,15 @@ enum BrowserReport {
     MultipleWorkspaces,
 }
 
-pub(super) fn refresh_task() -> Task<Message> {
-    Task::perform(refresh(), |result| {
+pub(super) fn refresh_task(cancel: oneshot::Receiver<()>) -> Task<Message> {
+    let refresh_or_cancel = async move {
+        tokio::select! {
+            biased;
+            _ = cancel => Err(RefreshError::Cancelled),
+            result = refresh() => result,
+        }
+    };
+    Task::perform(refresh_or_cancel, |result| {
         cosmic::Action::App(Message::ArizonaRefreshFinished(result))
     })
 }

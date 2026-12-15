@@ -9,21 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added the opt-in Arizona AI Assistant provider, with spending and allowance
+  from the signed-in browser dashboard.
+- Opened Arizona browser setup when the provider is enabled. YapCap bundles
+  the Mozilla-signed extension for Firefox and Zen and prepares an unpacked
+  extension for Chrome. Added a cancel action for pending Arizona refreshes.
+
+- Added Command Code usage tracking with browser sign-in, API-key and explicit
+  CLI-credential import accounts, five-hour and weekly quota windows, and an
+  extra-credits balance.
+- Added per-account COSMIC panel visibility, with marked accounts displayed
+  side-by-side as compact panel cells.
 - Added Grok subscription usage tracking with browser OAuth, explicit Grok CLI
   credential import/restore, managed accounts, and host Active matching.
 - Added Z.AI Coding Plan usage tracking with managed API keys, five-hour, weekly,
   and optional MCP windows, plus content-aware OpenCode key detection and prefill.
-- Added Moonshot/Kimi Platform API fallback for Kimi accounts. When the Kimi
-  Coding endpoint returns no usable usage data, YapCap queries
-  `https://api.moonshot.ai/v1/users/me/balance` and displays the available
-  balance as a **Credits** usage window (normalized to 100 units) and as
-  available credits.
+
+- Added Moonshot Platform API-key support for Kimi accounts with purchased
+  credits. If Kimi Coding rejects the key or returns no usage data, YapCap
+  fetches the Moonshot credits balance and displays it in USD, including zero.
 
 ### Fixed
 
-- Fixed invisible back-button text in the Kimi popup under light COSMIC themes
-  by replacing the hardcoded white color with the theme's component foreground
-  color.
+- Fixed the Kimi back button's text contrast in light COSMIC themes.
 
 ## [0.6.0] - 2026-09-03
 

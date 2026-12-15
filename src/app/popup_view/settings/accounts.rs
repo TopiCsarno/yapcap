@@ -1,3 +1,4 @@
+mod command_code_login;
 mod empty;
 mod login_controls;
 mod rows;
@@ -122,6 +123,10 @@ pub(super) fn provider_settings_view<'a>(
             antigravity_login_controls(logins.antigravity, enabled),
             logins.antigravity.is_some(),
         ),
+        ProviderLoginKind::CommandCode => (
+            command_code_login::controls(logins.command_code, enabled),
+            logins.command_code.is_some(),
+        ),
         ProviderLoginKind::OpenCodeGo => (
             opencode_go_login_controls(logins.opencode_go, enabled),
             logins.opencode_go.is_some(),
@@ -141,6 +146,7 @@ pub(super) fn provider_settings_view<'a>(
         state,
         provider_id,
         account_facts: &account_facts,
+        panel_ids: config.panel_account_ids(provider_id),
         enabled,
         login_active,
         login_controls,
@@ -162,6 +168,7 @@ struct AccountSettingsContext<'a, 'd> {
     state: &'a AppState,
     provider_id: ProviderId,
     account_facts: &'d [ProviderAccountFacts],
+    panel_ids: &'a [String],
     enabled: bool,
     login_active: bool,
     login_controls: Element<'a, Message>,
@@ -176,6 +183,7 @@ fn account_settings_section<'a, 'd>(
         state,
         provider_id,
         account_facts,
+        panel_ids,
         enabled,
         login_active,
         login_controls,
@@ -218,6 +226,7 @@ fn account_settings_section<'a, 'd>(
                 provider_id,
                 account,
                 &selected_ids,
+                panel_ids.contains(&account.account_id),
                 active_id,
                 enabled,
                 AccountRowPosition {

@@ -32,6 +32,8 @@ pub(super) fn test_app() -> AppModel {
             lock_path,
         },
         refresh_owner: None,
+        refresh_batches: Vec::new(),
+        next_refresh_batch_token: 1,
         codex_login: None,
         codex_login_handle: None,
         claude_login: None,
@@ -54,6 +56,8 @@ pub(super) fn test_app() -> AppModel {
         grok_login_handle: None,
         zai_login: None,
         zai_login_handle: None,
+        command_code_login: None,
+        command_code_login_handle: None,
     }
 }
 

@@ -16,6 +16,8 @@ use chrono::{DateTime, Duration, Utc};
 use std::path::PathBuf;
 use std::sync::Once;
 
+mod command_code;
+
 const DEMO_ENV: &str = "YAPCAP_DEMO";
 const DEMO_ID_PREFIX: &str = "yapcap-demo:";
 const CODEX_PRO_ID: &str = "yapcap-demo:codex-pro";
@@ -83,6 +85,7 @@ pub fn apply_config(config: &mut Config) {
     config.opencode_go_managed_accounts = demo_opencode_go_accounts();
     config.grok_managed_accounts = demo_grok_accounts();
     config.zai_managed_accounts = demo_zai_accounts();
+    command_code::configure(config);
 
     config.provider_visibility_mode = ProviderVisibilityMode::UserManaged;
 
@@ -97,6 +100,12 @@ pub fn apply_config(config: &mut Config) {
     config.selected_opencode_go_account_ids = vec![OPENCODE_GO_ID.to_string()];
     config.selected_grok_account_ids = vec![GROK_PRIMARY_ID.to_string()];
     config.selected_zai_account_ids = vec![ZAI_PRIMARY_ID.to_string()];
+    for provider in ProviderId::ALL {
+        let selected_ids = config.selected_account_ids(provider).to_vec();
+        if let Some(ids) = config.panel_account_ids_mut(provider) {
+            *ids = selected_ids;
+        }
+    }
 }
 
 pub fn strip_leaked_state(config: &mut Config) -> bool {
@@ -126,6 +135,15 @@ pub fn strip_leaked_state(config: &mut Config) -> bool {
     changed |= retain_len_changed(&mut config.grok_managed_accounts, |account| &account.id);
     changed |= strip_ids(&mut config.selected_zai_account_ids);
     changed |= retain_len_changed(&mut config.zai_managed_accounts, |account| &account.id);
+    changed |= strip_ids(&mut config.selected_command_code_account_ids);
+    changed |= retain_len_changed(&mut config.command_code_managed_accounts, |account| {
+        &account.id
+    });
+    for provider in ProviderId::ALL {
+        if let Some(ids) = config.panel_account_ids_mut(provider) {
+            changed |= strip_ids(ids);
+        }
+    }
     changed
 }
 
@@ -199,6 +217,7 @@ fn demo_system_active_account_id(provider: ProviderId) -> Option<String> {
         ProviderId::OpenCodeGo => return None,
         ProviderId::Grok => return None,
         ProviderId::Zai | ProviderId::Arizona => return None,
+        ProviderId::CommandCode => return None,
     };
     Some(id.to_string())
 }
@@ -216,6 +235,7 @@ fn demo_source(provider: ProviderId) -> String {
         ProviderId::Antigravity => "OAuth".to_string(),
         ProviderId::OpenCodeGo => "API Key".to_string(),
         ProviderId::Zai => "API Key".to_string(),
+        ProviderId::CommandCode => "API Key".to_string(),
         ProviderId::Arizona => "Browser dashboard".to_string(),
     }
 }
@@ -399,6 +419,7 @@ fn demo_runtime_accounts(provider: ProviderId) -> Vec<ProviderAccountRuntimeStat
                 snapshot: snapshot_grok(),
             },
         )],
+        ProviderId::CommandCode => command_code::accounts(now),
         ProviderId::Zai => vec![demo_account(
             provider,
             DemoAccount {
@@ -1385,10 +1406,18 @@ mod tests {
             .filter(|id| *id != ProviderId::Arizona)
         {
             assert_eq!(
+                config.panel_account_ids(provider),
+                config.selected_account_ids(provider)
+            );
+            assert_eq!(
                 config.provider_enablement(provider),
                 ProviderEnablement::Enabled
             );
         }
+        assert_eq!(
+            config.provider_enablement(ProviderId::Arizona),
+            ProviderEnablement::Auto
+        );
         assert_eq!(
             config.provider_visibility_mode,
             ProviderVisibilityMode::UserManaged
@@ -1464,6 +1493,11 @@ mod tests {
                     .collect(),
                 ProviderId::Grok => config.grok_managed_accounts.iter().map(|a| &a.id).collect(),
                 ProviderId::Zai => config.zai_managed_accounts.iter().map(|a| &a.id).collect(),
+                ProviderId::CommandCode => config
+                    .command_code_managed_accounts
+                    .iter()
+                    .map(|a| &a.id)
+                    .collect(),
                 ProviderId::Arizona => continue,
             };
             let selected = config.selected_account_ids(provider);
@@ -1472,6 +1506,7 @@ mod tests {
                 "{} should have demo accounts selected",
                 provider.label()
             );
+            assert_eq!(config.panel_account_ids(provider), selected);
             for id in selected {
                 assert!(
                     managed_ids.contains(&id),
@@ -1832,6 +1867,7 @@ mod tests {
     fn strip_leaked_state_removes_zai_demo_ids() {
         let mut config = Config {
             selected_zai_account_ids: vec![ZAI_PRIMARY_ID.to_string(), "real-zai".to_string()],
+            panel_zai_account_ids: vec![ZAI_PRIMARY_ID.to_string(), "real-zai".to_string()],
             zai_managed_accounts: demo_zai_accounts(),
             ..Config::default()
         };
@@ -1841,6 +1877,7 @@ mod tests {
             config.selected_zai_account_ids,
             vec!["real-zai".to_string()]
         );
+        assert_eq!(config.panel_zai_account_ids, vec!["real-zai".to_string()]);
         assert!(config.zai_managed_accounts.is_empty());
     }
 

@@ -31,10 +31,19 @@ pub(super) fn provider_view(dashboard: &DashboardState) -> Element<'static, Mess
     if dashboard.setup_error {
         content = content.push(widget::text(fl!("arizona-browser-setup-error")).size(12));
     }
+    let refresh = if dashboard.waiting {
+        widget::button::standard(fl!("arizona-cancel-refresh")).on_press_maybe(
+            dashboard
+                .cancel
+                .as_ref()
+                .map(|_| Message::CancelArizonaRefresh),
+        )
+    } else {
+        widget::button::standard(fl!("arizona-refresh")).on_press(Message::RefreshArizona)
+    };
     content = content.push(
         row![
-            widget::button::standard(fl!("arizona-refresh"))
-                .on_press_maybe((!dashboard.waiting).then_some(Message::RefreshArizona)),
+            refresh,
             widget::button::standard(fl!("arizona-browser-setup"))
                 .on_press(Message::OpenArizonaBrowserSetup),
         ]

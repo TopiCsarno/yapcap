@@ -4,7 +4,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use super::{Message, Task};
+use super::{AppModel, Message, Task};
 
 const EXTENSION_FILES: &[(&str, &[u8])] = &[
     (
@@ -19,20 +19,22 @@ const EXTENSION_FILES: &[(&str, &[u8])] = &[
         "worker.js",
         include_bytes!("../../browser/arizona/worker.js"),
     ),
-    (
-        "manifest.json",
-        include_bytes!("../../browser/arizona/manifest.json"),
-    ),
 ];
+const FIREFOX_MANIFEST: &[u8] = include_bytes!("../../browser/arizona/manifest.json");
+const SIGNED_XPI_NAME: &str = "yapcap-arizona-0.1.1.xpi";
+const SIGNED_XPI: &[u8] = include_bytes!("../../browser/arizona/yapcap-arizona-0.1.1.xpi");
 const SETUP_PAGE: &str = include_str!("../../browser/arizona/setup.html");
 
-pub(super) fn open_setup_task() -> Task<Message> {
-    Task::perform(open_setup(), |result| {
-        if let Err(error) = &result {
-            tracing::warn!(%error, "could not open Arizona browser setup");
-        }
-        cosmic::Action::App(Message::ArizonaBrowserSetupFinished(result.is_ok()))
-    })
+impl AppModel {
+    pub(super) fn open_arizona_browser_setup(&mut self) -> Task<Message> {
+        self.arizona_dashboard.setup_error = false;
+        Task::perform(open_setup(), |result| {
+            if let Err(error) = &result {
+                tracing::warn!(%error, "could not open Arizona browser setup");
+            }
+            cosmic::Action::App(Message::ArizonaBrowserSetupFinished(result.is_ok()))
+        })
+    }
 }
 
 async fn open_setup() -> io::Result<()> {
@@ -51,24 +53,47 @@ async fn open_setup() -> io::Result<()> {
 }
 
 fn write_setup(root: &Path) -> io::Result<PathBuf> {
-    let extension = root.join("arizona");
-    fs::create_dir_all(&extension)?;
+    let chrome = root.join("arizona-chrome");
+    write_chrome_extension(&chrome)?;
+    let xpi = root.join(SIGNED_XPI_NAME);
+    write_if_changed(&xpi, SIGNED_XPI)?;
+    let html = SETUP_PAGE
+        .replace("__YAPCAP_ARIZONA_XPI_NAME__", SIGNED_XPI_NAME)
+        .replace("__YAPCAP_ARIZONA_CHROME_PATH__", &escape_path(&chrome)?);
+    let page = root.join("setup.html");
+    write_if_changed(&page, html.as_bytes())?;
+    page.canonicalize()
+}
+
+fn chrome_manifest() -> io::Result<Vec<u8>> {
+    let mut manifest: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_slice(FIREFOX_MANIFEST).map_err(io::Error::other)?;
+    manifest.remove("browser_specific_settings");
+    manifest.insert(
+        "background".into(),
+        serde_json::json!({ "service_worker": "worker.js", "type": "module" }),
+    );
+    serde_json::to_vec_pretty(&manifest).map_err(io::Error::other)
+}
+
+fn write_chrome_extension(extension: &Path) -> io::Result<()> {
+    fs::create_dir_all(extension)?;
     for (name, contents) in EXTENSION_FILES {
         write_if_changed(&extension.join(name), contents)?;
     }
-    let page = root.join("setup.html");
-    let extension = extension.canonicalize()?;
-    let extension_path = extension
+    write_if_changed(&extension.join("manifest.json"), &chrome_manifest()?)
+}
+
+fn escape_path(path: &Path) -> io::Result<String> {
+    let path = path.canonicalize()?;
+    let path = path
         .to_str()
         .ok_or_else(|| io::Error::other("browser extension path is not valid UTF-8"))?;
-    let escaped_path = extension_path
+    Ok(path
         .replace('&', "&amp;")
         .replace('"', "&quot;")
         .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    let html = SETUP_PAGE.replace("__YAPCAP_ARIZONA_PATH__", &escaped_path);
-    write_if_changed(&page, html.as_bytes())?;
-    page.canonicalize()
+        .replace('>', "&gt;"))
 }
 
 fn write_if_changed(path: &Path, contents: &[u8]) -> io::Result<()> {
@@ -95,20 +120,35 @@ mod tests {
         let page = write_setup(&root).unwrap();
         assert_eq!(page, root.join("setup.html"));
         let html = fs::read_to_string(page).unwrap();
-        assert!(html.contains("Browser Setup &amp; &quot;test&quot; Ł/arizona/manifest.json"));
-        assert!(!html.contains("__YAPCAP_ARIZONA_PATH__"));
-        let manifest = root.join("arizona/manifest.json");
-        let data: serde_json::Value =
-            serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
-        for name in [
-            data["background"]["service_worker"].as_str().unwrap(),
-            data["content_scripts"][0]["js"][0].as_str().unwrap(),
-            "read-usage.js",
-        ] {
-            assert!(root.join("arizona").join(name).is_file());
+        let xpi = root.join(SIGNED_XPI_NAME);
+        assert_eq!(fs::read(&xpi).unwrap(), SIGNED_XPI);
+        assert!(html.contains(&format!("href=\"{SIGNED_XPI_NAME}\"")));
+        assert!(html.contains("Browser Setup &amp; &quot;test&quot; Ł/arizona-chrome"));
+        assert!(!html.contains("__YAPCAP_ARIZONA_"));
+        let chrome_path = root.join("arizona-chrome/manifest.json");
+        let firefox: serde_json::Value = serde_json::from_slice(FIREFOX_MANIFEST).unwrap();
+        let chrome: serde_json::Value =
+            serde_json::from_slice(&fs::read(&chrome_path).unwrap()).unwrap();
+        assert_eq!(
+            firefox["background"]["scripts"],
+            serde_json::json!(["worker.js"])
+        );
+        assert!(firefox["background"].get("service_worker").is_none());
+        assert_eq!(chrome["background"]["service_worker"], "worker.js");
+        assert!(chrome["background"].get("scripts").is_none());
+        assert!(chrome.get("browser_specific_settings").is_none());
+        assert_eq!(chrome["host_permissions"], firefox["host_permissions"]);
+        assert_eq!(chrome["content_scripts"], firefox["content_scripts"]);
+        for (name, contents) in EXTENSION_FILES {
+            assert_eq!(
+                fs::read(root.join("arizona-chrome").join(name)).unwrap(),
+                *contents
+            );
         }
-        fs::write(&manifest, b"old").unwrap();
+        fs::write(&xpi, b"old").unwrap();
+        fs::write(&chrome_path, b"old").unwrap();
         write_setup(&root).unwrap();
-        assert_eq!(fs::read(manifest).unwrap(), EXTENSION_FILES[3].1);
+        assert_eq!(fs::read(xpi).unwrap(), SIGNED_XPI);
+        assert_eq!(fs::read(chrome_path).unwrap(), chrome_manifest().unwrap());
     }
 }

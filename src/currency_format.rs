@@ -25,6 +25,19 @@ pub fn format_provider_cost(cost: &ProviderCost) -> (String, String) {
     (line, iso_tooltip(&kind))
 }
 
+#[must_use]
+pub fn format_credit_balance(cost: &ProviderCost) -> String {
+    let units = cost.units.trim();
+    if !(units.is_empty() || units.eq_ignore_ascii_case("credits")) {
+        return fmt_amount(&classify_units(units), cost.used);
+    }
+    if cost.used.fract() == 0.0 {
+        format!("{:.0}", cost.used)
+    } else {
+        format!("{:.2}", cost.used)
+    }
+}
+
 fn classify_units(raw: &str) -> SymbolKind {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -161,5 +174,23 @@ mod tests {
         assert_eq!(iso, "USD");
         assert!(line.starts_with("$ "));
         assert!(line.ends_with(" spent"));
+    }
+
+    #[test]
+    fn credit_balance_uses_currency_symbols_and_keeps_credits_plain() {
+        for (used, units, expected) in [
+            (40.577263, "USD", "$ 40.58"),
+            (0.0, "USD", "$ 0.00"),
+            (40.5, "EUR", "40.50 €"),
+            (40.0, "credits", "40"),
+            (40.5, "credits", "40.50"),
+        ] {
+            let cost = ProviderCost {
+                used,
+                limit: None,
+                units: units.into(),
+            };
+            assert_eq!(format_credit_balance(&cost), expected);
+        }
     }
 }

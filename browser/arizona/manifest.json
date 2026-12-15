@@ -1,8 +1,17 @@
 {
   "manifest_version": 3,
   "name": "YapCap Arizona Dashboard",
-  "description": "Reads Arizona AI Assistant usage when requested from the YapCap applet.",
-  "version": "0.1.0",
+  "description": "Sends Arizona AI Assistant spending and allowance to the local YapCap applet when you request a refresh.",
+  "version": "0.1.1",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "yapcap-arizona@uutzinger.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["financialAndPaymentInfo"]
+      }
+    }
+  },
   "permissions": ["scripting", "storage"],
   "host_permissions": [
     "http://127.0.0.1/*",
@@ -10,7 +19,6 @@
   ],
   "background": {
     "scripts": ["worker.js"],
-    "service_worker": "worker.js",
     "type": "module"
   },
   "content_scripts": [

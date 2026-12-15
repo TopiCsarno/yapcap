@@ -188,11 +188,7 @@ fn account_body_items<'a>(
             }
             _ => {
                 if let Some(cost) = snapshot.provider_cost.as_ref() {
-                    if snapshot.provider == ProviderId::Kimi {
-                        items.push(credit_section(cost));
-                    } else {
-                        items.push(cost_section(snapshot.provider, cost));
-                    }
+                    items.push(cost_section(snapshot.provider, cost));
                 }
             }
         }
@@ -635,7 +631,10 @@ fn extra_usage_cost_bar(
 }
 
 fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, Message> {
-    if provider == ProviderId::Codex || provider == ProviderId::Grok {
+    if matches!(
+        provider,
+        ProviderId::Codex | ProviderId::Grok | ProviderId::CommandCode | ProviderId::Kimi
+    ) {
         return credit_section(cost);
     }
     let (primary, iso_tip) = currency_format::format_provider_cost(cost);
@@ -648,11 +647,7 @@ fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, M
 }
 
 fn credit_section(cost: &ProviderCost) -> Element<'static, Message> {
-    let balance = if cost.used.fract() == 0.0 {
-        format!("{:.0}", cost.used)
-    } else {
-        format!("{:.2}", cost.used)
-    };
+    let balance = currency_format::format_credit_balance(cost);
 
     card(
         column![

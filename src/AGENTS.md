@@ -1,27 +1,31 @@
 # Rust Source
 
-`main.rs` starts the COSMIC applet. Top-level modules provide application state, configuration, persistence, authentication, refresh orchestration, display formatting, and provider integrations.
+Crate `yapcap` (binary `yapcap`). `main.rs` declares every top-level module and starts the COSMIC applet (panel mode when a `COSMIC_PANEL_*` env var is present, standalone window otherwise). Repo-wide rules and the architecture overview are in the root AGENTS.md; this file is the module map.
 
-- `account_selection.rs` handles selected-account preferences.
-- `auth.rs` parses shared authentication claims.
-- `config.rs` defines COSMIC settings entries.
-- `currency_format.rs` formats credit and currency values.
-- `debug_env.rs` provides debug-only environment behavior.
-- `demo_env.rs` provides demo data and debug presentation support.
-- `detection.rs` detects locally available provider sources.
-- `error.rs` defines application error types and user-facing error conversion.
-- `i18n.rs` initializes embedded translations.
-- `key_authentication.rs` handles shared API-key account behavior.
-- `logging.rs` initializes file logging.
-- `model.rs` defines shared usage and application state types.
-- `provider_enablement.rs` manages provider enablement preferences.
-- `refresh_owner.rs` coordinates refresh ownership between processes.
-- `runtime.rs` loads, refreshes, and persists shared runtime state.
-- `shared_state.rs` defines versioned shared COSMIC runtime/control state.
-- `test_support.rs` contains test-only helpers.
-- `updates.rs` checks GitHub releases.
-- `usage_display.rs` formats usage values and reset windows.
-- `account_storage/` provides secure per-account persistence.
-- `app/` contains the COSMIC application, popup, login flows, and UI tests.
-- `config/` contains configuration watchers.
-- `providers/` contains the provider interface, registry, adapters, and implementations.
+## Startup order (`main.rs`)
+- `i18n::init` with the desktop's requested languages, then `logging::init` (file logging; default filter `yapcap=debug` in debug builds, `yapcap=info` in release), then `cosmic::applet::run` / `cosmic::app::run`.
+
+## Module map
+- `account_selection.rs`: selects the newly logged-in account in `Config` after login.
+- `auth.rs`: shared auth-token claim parsing (JWT claims).
+- `config.rs` + `config/`: COSMIC config struct, paths, persistence; see `config/AGENTS.md`.
+- `currency_format.rs`: credit/currency value formatting.
+- `debug_env.rs`: debug builds only (`#[cfg(debug_assertions)]`); `YAPCAP_DEBUG=no_codex,no_claude,no_cursor` simulates login-required providers.
+- `demo_env.rs` + `demo_env/`: demo mode, active only in debug builds (`YAPCAP_DEMO` truthy; `is_active()` is always false in release). It runs under the normal `APP_ID`, so it shares the real config and shared state keys. `apply_config` and `apply` inject fake accounts/snapshots with `yapcap-demo:` IDs into the in-memory config and state; provider detection, host-auth watching, refresh tasks, runtime persistence, and `write_config` disk writes (memory only) are skipped while active. `strip_leaked_state` removes demo IDs that leaked into a real config. `demo_env/command_code.rs` holds the Command Code demo account.
+- `detection.rs`: detects locally available provider credential sources.
+- `error.rs`: error types and user-facing error conversion.
+- `i18n.rs`: embeds `i18n/` (`rust-embed`) and provides the `fl!` macro.
+- `key_authentication.rs`: shared API-key account behaviour.
+- `logging.rs`: file logging setup; prunes old dated logs.
+- `model.rs`: shared types (`ProviderId`, `AppState`, `UsageSnapshot`, runtime states).
+- `provider_enablement.rs`: resolves whether a provider is enabled (Auto/Enabled/Disabled).
+- `refresh_owner.rs`: cross-process file lock (`refresh-owner.lock` in the state dir) so only one process refreshes.
+- `runtime.rs`: loads, refreshes and persists runtime state; `YAPCAP_DEBUG_OFFLINE` (debug builds) routes HTTP through a dead proxy.
+- `shared_state.rs`: versioned shared runtime/control state exchanged between processes via COSMIC config.
+- `test_support.rs`: `#[cfg(test)]` only; `test_env()` isolates XDG dirs (see root AGENTS.md).
+- `updates.rs`: GitHub release check.
+- `usage_display.rs`: usage-value and reset-window formatting.
+- `account_storage/`, `app/`, `config/`, `providers/`: each has its own AGENTS.md.
+
+## Tests
+- Unit tests live beside code; focused runs: `cargo test demo_env`, `cargo test usage_display`, `cargo test refresh_owner`.

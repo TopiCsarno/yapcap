@@ -1,5 +1,5 @@
 use super::super::provider_assets::app_icon_handle;
-use super::group_card::{GroupPanelState, usage_group_card};
+use super::group_card::{group_panel_state, usage_group_card};
 use super::{
     Message, PROVIDER_CARD_SPACING, PopupRoute, account_action_button, account_label_text,
     apply_alpha, badge_destructive, badge_neutral, badge_success, badge_warning,
@@ -175,7 +175,12 @@ fn account_body_items<'a>(
         if account.is_some_and(|account| account.health == ProviderHealth::Error) {
             items.extend(provider_status_info(provider, state, account, detection));
         }
-        items.extend(window_sections(snapshot, config));
+        let in_panel = account.is_some_and(|account| {
+            config
+                .panel_account_ids(account.provider)
+                .contains(&account.account_id)
+        });
+        items.extend(window_sections(snapshot, config, in_panel));
         match snapshot.provider {
             ProviderId::Claude => {
                 if let Some(extra) = snapshot.extra_usage.as_ref() {
@@ -312,7 +317,7 @@ fn usage_card<'a>(items: Vec<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-fn component_card_style(theme: &cosmic::Theme) -> widget::container::Style {
+pub(super) fn component_card_style(theme: &cosmic::Theme) -> widget::container::Style {
     let cosmic = theme.cosmic();
     let mut style = component_container_style(theme);
     style.background = Some(component_card_background(theme));
@@ -476,6 +481,7 @@ fn active_snapshot_for_account<'a>(
 fn window_sections<'a>(
     snapshot: &'a UsageSnapshot,
     config: &'a Config,
+    account_in_panel: bool,
 ) -> Vec<Element<'static, Message>> {
     let mut items = Vec::new();
     if zai_coding_plan_absent(snapshot.provider, &snapshot.windows) {
@@ -486,9 +492,8 @@ fn window_sections<'a>(
             None,
         ));
     }
-    let pinnable_groups = snapshot.pinnable_groups();
     let pinned_group = config.pinned_quota_group(snapshot.provider);
-    let selected_group = snapshot.selected_applet_group(pinned_group);
+    let selection = snapshot.quota_group_selection(pinned_group, chrono::Utc::now());
     let mut windows = snapshot.windows.iter().peekable();
     while let Some(window) = windows.next() {
         let Some(group) = window.group.as_deref() else {
@@ -503,21 +508,12 @@ fn window_sections<'a>(
         while let Some(next) = windows.next_if(|next| next.group.as_deref() == Some(group)) {
             sections.push(usage_section_content(next, snapshot.provider, config));
         }
-        let pinnable = pinnable_groups.contains(&group);
-        let panel_state = if !pinnable {
-            GroupPanelState::Inactive
-        } else if pinned_group == Some(group) {
-            GroupPanelState::Pinned
-        } else if selected_group == Some(group) {
-            GroupPanelState::AutoSelected
-        } else {
-            GroupPanelState::Inactive
-        };
+        let panel_state =
+            group_panel_state(selection.as_ref(), group, pinned_group, account_in_panel);
         items.push(usage_group_card(
             snapshot.provider,
             group,
             sections,
-            pinnable,
             panel_state,
         ));
     }

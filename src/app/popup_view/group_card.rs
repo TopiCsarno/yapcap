@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
+use super::detail::component_card_style;
 use super::{
     Message, PROVIDER_GROUP_PADDING, PROVIDER_GROUP_SPACING, apply_alpha, badge_neutral_soft,
-    badge_with_tooltip, component_card_background, component_container_style,
-    component_hover_color, component_on_color,
+    badge_with_tooltip, component_hover_color, component_on_color,
 };
 use crate::fl;
-use crate::model::ProviderId;
+use crate::model::{ProviderId, QuotaGroupSelection};
 use cosmic::Element;
 use cosmic::iced::widget::{column, container, row};
 use cosmic::iced::{Alignment, Background, Color, Length};
@@ -21,47 +21,72 @@ pub(super) enum GroupPanelState {
     Pinned,
 }
 
+pub(super) fn group_panel_state(
+    selection: Option<&QuotaGroupSelection<'_>>,
+    group: &str,
+    pinned_group: Option<&str>,
+    account_in_panel: bool,
+) -> Option<GroupPanelState> {
+    let selection = selection.filter(|selection| selection.contains(group))?;
+    Some(if pinned_group == Some(group) {
+        GroupPanelState::Pinned
+    } else if account_in_panel && selection.selected == group {
+        GroupPanelState::AutoSelected
+    } else {
+        GroupPanelState::Inactive
+    })
+}
+
 pub(super) fn usage_group_card(
     provider: ProviderId,
     group: &str,
     sections: Vec<Element<'static, Message>>,
-    pinnable: bool,
-    panel_state: GroupPanelState,
+    panel_state: Option<GroupPanelState>,
 ) -> Element<'static, Message> {
-    let header: Element<'static, Message> = if pinnable {
-        let mut header_row = row![
-            widget::text(group.to_string()).size(18),
-            cosmic::iced::widget::Space::new().width(Length::Fill),
-        ]
-        .spacing(6)
-        .align_y(Alignment::Center)
-        .width(Length::Fill);
-        if panel_state == GroupPanelState::AutoSelected {
-            header_row = header_row.push(badge_with_tooltip(
-                badge_neutral_soft(fl!("quota-group-in-panel")),
-                fl!("quota-group-in-panel-tooltip"),
-            ));
-        }
-        header_row = header_row.push(group_pin_button(
-            provider,
-            group,
-            panel_state == GroupPanelState::Pinned,
-        ));
-        header_row.into()
-    } else {
-        widget::text(group.to_string()).size(18).into()
+    let title = widget::text(group.to_string()).size(18);
+    let header: Element<'static, Message> = match panel_state {
+        Some(state) => group_header(provider, group, title, state),
+        None => title.into(),
     };
-
     let mut content = column![header]
         .spacing(PROVIDER_GROUP_SPACING)
         .width(Length::Fill);
     for section in sections {
         content = content.push(section);
     }
+    let border_state = panel_state.unwrap_or(GroupPanelState::Inactive);
     container(content)
         .width(Length::Fill)
         .padding(PROVIDER_GROUP_PADDING / 2.0)
-        .style(move |theme| group_card_style(theme, panel_state))
+        .style(move |theme| group_card_style(theme, border_state))
+        .into()
+}
+
+fn group_header(
+    provider: ProviderId,
+    group: &str,
+    title: widget::Text<'static, cosmic::Theme>,
+    state: GroupPanelState,
+) -> Element<'static, Message> {
+    let mut header_row = row![
+        title,
+        cosmic::iced::widget::Space::new().width(Length::Fill)
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .width(Length::Fill);
+    if state == GroupPanelState::AutoSelected {
+        header_row = header_row.push(badge_with_tooltip(
+            badge_neutral_soft(fl!("quota-group-in-panel")),
+            fl!("quota-group-in-panel-tooltip"),
+        ));
+    }
+    header_row
+        .push(group_pin_button(
+            provider,
+            group,
+            state == GroupPanelState::Pinned,
+        ))
         .into()
 }
 
@@ -161,29 +186,63 @@ fn group_card_style(
 ) -> widget::container::Style {
     let cosmic = theme.cosmic();
     let accent: Color = cosmic.accent.base.into();
-    let mut style = component_container_style(theme);
-    style.background = Some(component_card_background(theme));
-    style.border.radius = cosmic.corner_radii.radius_m.into();
-    match panel_state {
-        GroupPanelState::Pinned => {
-            style.border.width = 2.0;
-            style.border.color = accent;
-        }
-        GroupPanelState::AutoSelected => {
-            style.border.width = 1.5;
-            style.border.color = apply_alpha(accent, 0.55);
-        }
-        GroupPanelState::Inactive => {
-            style.border.width = 1.0;
-            style.border.color = cosmic
+    let mut style = component_card_style(theme);
+    (style.border.width, style.border.color) = match panel_state {
+        GroupPanelState::Pinned => (2.0, accent),
+        GroupPanelState::AutoSelected => (1.5, apply_alpha(accent, 0.55)),
+        GroupPanelState::Inactive => (
+            1.0,
+            cosmic
                 .background(theme.transparent)
                 .component
                 .divider
-                .into();
+                .into(),
+        ),
+    };
+    style
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn selection() -> QuotaGroupSelection<'static> {
+        QuotaGroupSelection {
+            groups: vec!["Gemini Models", "Claude and GPT models"],
+            selected: "Claude and GPT models",
         }
     }
-    style.text_color = None;
-    style.icon_color = None;
-    style.snap = false;
-    style
+
+    #[test]
+    fn auto_selected_badge_requires_account_in_panel() {
+        let selection = selection();
+        let group = "Claude and GPT models";
+        assert_eq!(
+            group_panel_state(Some(&selection), group, None, true),
+            Some(GroupPanelState::AutoSelected)
+        );
+        assert_eq!(
+            group_panel_state(Some(&selection), group, None, false),
+            Some(GroupPanelState::Inactive)
+        );
+    }
+
+    #[test]
+    fn pinned_state_applies_regardless_of_panel_flag() {
+        let selection = selection();
+        let group = "Gemini Models";
+        assert_eq!(
+            group_panel_state(Some(&selection), group, Some(group), false),
+            Some(GroupPanelState::Pinned)
+        );
+    }
+
+    #[test]
+    fn groups_outside_selection_are_not_pinnable() {
+        assert_eq!(group_panel_state(None, "Gemini Models", None, true), None);
+        assert_eq!(
+            group_panel_state(Some(&selection()), "Other", None, true),
+            None
+        );
+    }
 }

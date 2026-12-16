@@ -33,7 +33,7 @@ pub(in crate::app) fn panel_cells<'a>(state: &'a AppState, config: &Config) -> V
             cells.push(PanelCell {
                 account,
                 layout: applet_bar_layout(
-                    snapshot.and_then(|snapshot| snapshot.applet_windows_for_group(pinned_group)),
+                    snapshot.and_then(|snapshot| snapshot.applet_windows(pinned_group, now)),
                     now,
                     config.usage_amount_format,
                 ),

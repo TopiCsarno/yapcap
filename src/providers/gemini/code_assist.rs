@@ -361,30 +361,26 @@ mod tests {
         assert_eq!(parsed.cloudaicompanion_project.as_deref(), Some("proj-1"));
     }
 
-    #[test]
-    fn parses_antigravity_paid_tier_without_changing_current_tier() {
-        let fixture = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/fixtures/antigravity/load_code_assist_response.json"
-        ))
-        .expect("fixture");
+    fn load_antigravity_fixture(name: &str) -> LoadCodeAssist {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures/antigravity")
+            .join(name);
+        let fixture = std::fs::read_to_string(path).expect("fixture");
         let captured: serde_json::Value = serde_json::from_str(&fixture).expect("json");
         let body = captured["body_text"].as_str().expect("body_text");
-        let parsed = parse_load_code_assist(body).expect("parsed");
+        parse_load_code_assist(body).expect("parsed")
+    }
+
+    #[test]
+    fn parses_antigravity_paid_tier_without_changing_current_tier() {
+        let parsed = load_antigravity_fixture("load_code_assist_response.json");
         assert_eq!(parsed.tier_id.as_deref(), Some("free-tier"));
         assert_eq!(parsed.paid_tier_id.as_deref(), Some("g1-pro-tier"));
     }
 
     #[test]
     fn parses_antigravity_free_tier_fixture() {
-        let fixture = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/fixtures/antigravity/load_code_assist_free_response.json"
-        ))
-        .expect("fixture");
-        let captured: serde_json::Value = serde_json::from_str(&fixture).expect("json");
-        let body = captured["body_text"].as_str().expect("body_text");
-        let parsed = parse_load_code_assist(body).expect("parsed");
+        let parsed = load_antigravity_fixture("load_code_assist_free_response.json");
         assert_eq!(parsed.tier_id.as_deref(), Some("free-tier"));
         assert_eq!(parsed.paid_tier_id.as_deref(), Some("free-tier"));
     }

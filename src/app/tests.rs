@@ -1080,7 +1080,7 @@ fn applet_bar_layout_preserves_single_bar_shape() {
     };
 
     let layout = applet_bar_layout(
-        snapshot.applet_windows(),
+        snapshot.applet_windows(None, snapshot.updated_at),
         snapshot.updated_at,
         UsageAmountFormat::Used,
     );

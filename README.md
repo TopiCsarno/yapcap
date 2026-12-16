@@ -200,7 +200,7 @@ Codex, Claude, Cursor, Antigravity, and Gemini keep at most one account per prov
 
 ### Antigravity
 
-Sign in through Google browser OAuth. YapCap reads subscription tier info from `loadCodeAssist` (`paidTier` when present, falling back to `currentTier`) and grouped model quotas from `retrieveUserQuotaSummary` using a CLI-format `User-Agent` header so both **Gemini Models** and **Claude and GPT models** are returned.
+Sign in through Google browser OAuth. YapCap reads subscription tier info from `loadCodeAssist` (`paidTier` when present and not `free-tier`, otherwise `currentTier`) and grouped model quotas from `retrieveUserQuotaSummary` using a CLI-format `User-Agent` header so both **Gemini Models** and **Claude and GPT models** are returned.
 
 Optional environment overrides:
 
@@ -254,7 +254,7 @@ Configured under **Settings** (the header's gear icon):
 | Logo + percent | Provider icon and the primary panel window as a percentage |
 | Percent only | Primary panel window as a percentage only |
 
-The panel normally uses the first two windows. Cursor shows Total plus API usage. For multi-group providers like Antigravity, the panel automatically tracks the quota group with the highest current usage (5-hour top, weekly bottom), or you can click the pin button on a group card in the popup to lock the panel bars to that group. Without accounts on any enabled provider, the panel shows the YapCap icon.
+The panel normally uses the first two windows. Cursor shows Total plus API usage. For multi-group providers like Antigravity, the panel automatically tracks the quota group with the highest current usage (5-hour top, weekly bottom), or you can click the pin button on a group card in the popup to lock the panel bars to that group for all of that provider's accounts. Without accounts on any enabled provider, the panel shows the YapCap icon.
 
 ## Display options
 

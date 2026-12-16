@@ -7,7 +7,9 @@ pub mod quota;
 
 use crate::account_storage::{ProviderAccountStorage, ProviderAccountTokens};
 use crate::error::{AntigravityError, GeminiError, Result};
-use crate::model::{ProviderId, ProviderIdentity, UsageHeadline, UsageSnapshot, UsageWindow};
+use crate::model::{
+    ProviderCost, ProviderId, ProviderIdentity, UsageHeadline, UsageSnapshot, UsageWindow,
+};
 use crate::providers::gemini::code_assist;
 use crate::providers::google_oauth::{self, GoogleOAuthConfig, GoogleRefreshError};
 use chrono::Utc;
@@ -31,15 +33,16 @@ pub const DEFAULT_CLIENT_SECRET: &str = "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";
 pub const SCOPE: &str = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/aicode";
 
 pub const IDE_TYPE: &str = "ANTIGRAVITY";
-pub const USER_AGENT: &str = "antigravity";
+pub const DEFAULT_USER_AGENT: &str = "antigravity/cli/1.5.31";
 
 const HOST_ENV: &str = "YAPCAP_ANTIGRAVITY_HOST";
+const USER_AGENT_ENV: &str = "YAPCAP_ANTIGRAVITY_USER_AGENT";
 const CLIENT_ID_ENV: &str = "YAPCAP_ANTIGRAVITY_CLIENT_ID";
 const CLIENT_SECRET_ENV: &str = "YAPCAP_ANTIGRAVITY_CLIENT_SECRET";
 
 fn env_override(key: &str, default: &'static str) -> Cow<'static, str> {
     match std::env::var(key) {
-        Ok(value) if !value.trim().is_empty() => Cow::Owned(value),
+        Ok(value) if !value.trim().is_empty() => Cow::Owned(value.trim().to_string()),
         _ => Cow::Borrowed(default),
     }
 }
@@ -47,6 +50,11 @@ fn env_override(key: &str, default: &'static str) -> Cow<'static, str> {
 #[must_use]
 pub fn host() -> Cow<'static, str> {
     env_override(HOST_ENV, DEFAULT_HOST)
+}
+
+#[must_use]
+pub fn user_agent() -> Cow<'static, str> {
+    env_override(USER_AGENT_ENV, DEFAULT_USER_AGENT)
 }
 
 #[must_use]
@@ -124,7 +132,8 @@ async fn fetch_at(
             }
             Err(other) => return Err(other),
         };
-    let tier_id = load.tier_id.clone().unwrap_or_default();
+    let effective_tier = load.effective_tier_id().map(ToString::to_string);
+    let tier_id = effective_tier.clone().unwrap_or_default();
     let project = load.cloudaicompanion_project.clone();
 
     let summary = match quota::retrieve_user_quota_summary_typed(
@@ -164,11 +173,17 @@ async fn fetch_at(
     let plan = plan_label::plan_label(&tier_id).to_string();
 
     let mut updated_metadata = metadata.clone();
-    updated_metadata.antigravity_last_tier_id = load.tier_id.clone();
+    updated_metadata.antigravity_last_tier_id = effective_tier;
     updated_metadata.updated_at = now;
     if let Err(error) = storage.save_metadata(account_id, &updated_metadata) {
         warn!(account_id, error = %error, "antigravity metadata save failed");
     }
+
+    let provider_cost = load.available_credits.map(|credits| ProviderCost {
+        used: credits as f64,
+        limit: None,
+        units: "credits".to_string(),
+    });
 
     let snapshot = UsageSnapshot {
         provider: ProviderId::Antigravity,
@@ -176,7 +191,7 @@ async fn fetch_at(
         updated_at: now,
         headline: UsageHeadline(headline),
         windows,
-        provider_cost: None,
+        provider_cost,
         extra_usage: None,
         identity: ProviderIdentity {
             email,
@@ -189,13 +204,20 @@ async fn fetch_at(
 }
 
 fn headline_index(windows: &[UsageWindow]) -> usize {
-    let position = |seconds: i64| {
+    let active_position = |seconds: i64| {
+        windows.iter().position(|window| {
+            window.window_seconds == Some(seconds) && !quota::is_window_disabled(window)
+        })
+    };
+    let any_position = |seconds: i64| {
         windows
             .iter()
             .position(|window| window.window_seconds == Some(seconds))
     };
-    position(quota::FIVE_HOUR_WINDOW_SECONDS)
-        .or_else(|| position(quota::WEEKLY_WINDOW_SECONDS))
+    active_position(quota::FIVE_HOUR_WINDOW_SECONDS)
+        .or_else(|| active_position(quota::WEEKLY_WINDOW_SECONDS))
+        .or_else(|| any_position(quota::FIVE_HOUR_WINDOW_SECONDS))
+        .or_else(|| any_position(quota::WEEKLY_WINDOW_SECONDS))
         .unwrap_or(0)
 }
 
@@ -204,7 +226,8 @@ async fn load_code_assist(
     endpoint: &str,
     access_token: &str,
 ) -> Result<code_assist::LoadCodeAssist, AntigravityError> {
-    code_assist::load_code_assist_typed(client, endpoint, IDE_TYPE, access_token, Some(USER_AGENT))
+    let ua = user_agent();
+    code_assist::load_code_assist_typed(client, endpoint, IDE_TYPE, access_token, Some(ua.as_ref()))
         .await
         .map_err(map_load_error)
 }
@@ -785,5 +808,28 @@ mod tests {
             }
             _ => panic!("expected Antigravity variant"),
         }
+    }
+
+    #[test]
+    fn headline_skips_disabled_five_hour_window() {
+        let windows = vec![
+            UsageWindow {
+                label: "Five Hour Limit".to_string(),
+                used_percent: 100.0,
+                reset_at: None,
+                window_seconds: Some(quota::FIVE_HOUR_WINDOW_SECONDS),
+                reset_description: Some("Disabled: You have hit your weekly limit.".to_string()),
+                group: Some("Claude and GPT models".to_string()),
+            },
+            UsageWindow {
+                label: "Weekly Limit".to_string(),
+                used_percent: 100.0,
+                reset_at: Some(Utc::now()),
+                window_seconds: Some(quota::WEEKLY_WINDOW_SECONDS),
+                reset_description: None,
+                group: Some("Claude and GPT models".to_string()),
+            },
+        ];
+        assert_eq!(headline_index(&windows), 1);
     }
 }

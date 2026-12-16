@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use super::USER_AGENT;
+use super::user_agent;
 use crate::error::AntigravityError;
 use crate::model::UsageWindow;
 use chrono::{DateTime, Utc};
@@ -29,11 +29,55 @@ pub struct RawBucket {
     #[serde(default, rename = "displayName")]
     pub display_name: String,
     #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
     pub window: Option<String>,
+    #[serde(default)]
+    pub disabled: bool,
     #[serde(default, rename = "remainingFraction")]
-    pub remaining_fraction: f64,
+    pub remaining_fraction: Option<f64>,
     #[serde(default, rename = "resetTime")]
     pub reset_time: Option<DateTime<Utc>>,
+}
+
+fn normalize_bucket_label(display_name: &str) -> String {
+    let trimmed = display_name.trim();
+    for suffix in [" Remaining", " remaining"] {
+        if let Some(stripped) = trimmed.strip_suffix(suffix) {
+            return stripped.trim_end().to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+fn is_weekly_exhausted(buckets: &[&RawBucket]) -> bool {
+    buckets.iter().any(|bucket| {
+        bucket.window.as_deref() == Some("weekly")
+            && !bucket.disabled
+            && bucket.remaining_fraction.unwrap_or(0.0) <= 0.0
+    })
+}
+
+fn is_bucket_disabled(bucket: &RawBucket, weekly_exhausted: bool) -> bool {
+    if bucket.disabled {
+        return true;
+    }
+    if bucket.description.as_deref().is_some_and(|desc| {
+        desc.trim_start()
+            .to_ascii_lowercase()
+            .starts_with("disabled")
+    }) {
+        return true;
+    }
+    bucket.window.as_deref() == Some("5h") && bucket.reset_time.is_none() && weekly_exhausted
+}
+
+pub fn is_window_disabled(window: &UsageWindow) -> bool {
+    window.reset_description.as_deref().is_some_and(|desc| {
+        desc.trim_start()
+            .to_ascii_lowercase()
+            .starts_with("disabled")
+    })
 }
 
 fn window_rank(window: Option<&str>) -> u8 {
@@ -58,14 +102,29 @@ pub fn normalize_quota_summary(response: &QuotaSummaryResponse) -> Vec<UsageWind
     for group in &response.groups {
         let mut buckets: Vec<&RawBucket> = group.buckets.iter().collect();
         buckets.sort_by_key(|bucket| window_rank(bucket.window.as_deref()));
+        let weekly_exhausted = is_weekly_exhausted(&buckets);
         for bucket in buckets {
-            let used_percent = ((1.0 - bucket.remaining_fraction) * 100.0).clamp(0.0, 100.0) as f32;
+            let disabled = is_bucket_disabled(bucket, weekly_exhausted);
+            let (used_percent, reset_at, reset_description) = if disabled {
+                let reason = bucket
+                    .description
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|desc| !desc.is_empty())
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| "Disabled".to_string());
+                (100.0, None, Some(reason))
+            } else {
+                let remaining = bucket.remaining_fraction.unwrap_or(0.0);
+                let used = ((1.0 - remaining) * 100.0).clamp(0.0, 100.0) as f32;
+                (used, bucket.reset_time, None)
+            };
             windows.push(UsageWindow {
-                label: bucket.display_name.clone(),
+                label: normalize_bucket_label(&bucket.display_name),
                 used_percent,
-                reset_at: bucket.reset_time,
+                reset_at,
                 window_seconds: window_seconds(bucket.window.as_deref()),
-                reset_description: None,
+                reset_description,
                 group: Some(group.display_name.clone()),
             });
         }
@@ -88,7 +147,7 @@ pub async fn retrieve_user_quota_summary_typed(
         .bearer_auth(access_token)
         .header("Content-Type", "application/json")
         .header("Accept", "application/json")
-        .header("User-Agent", USER_AGENT)
+        .header("User-Agent", user_agent().as_ref())
         .json(&body)
         .send()
         .await
@@ -214,5 +273,32 @@ mod tests {
     fn empty_groups_yield_no_windows() {
         let response = parse_quota_summary(r#"{"groups":[]}"#).unwrap();
         assert!(normalize_quota_summary(&response).is_empty());
+    }
+
+    #[test]
+    fn strips_remaining_suffix_and_marks_disabled_five_hour_bucket() {
+        let raw = r#"{"groups":[{"displayName":"Claude and GPT models","buckets":[
+            {"displayName":"Weekly Limit Remaining","window":"weekly","resetTime":"2026-07-21T15:00:00Z"},
+            {"displayName":"Five Hour Limit Remaining","window":"5h","disabled":true,"remainingFraction":1,"description":"Disabled: You have hit your weekly limit, the 5-hour limit does not currently apply."}
+        ]}]}"#;
+        let response = parse_quota_summary(raw).unwrap();
+        let windows = normalize_quota_summary(&response);
+        assert_eq!(windows.len(), 2);
+
+        assert_eq!(windows[0].label, "Five Hour Limit");
+        assert!(is_window_disabled(&windows[0]));
+        assert!((windows[0].used_percent - 100.0).abs() < 0.01);
+        assert_eq!(windows[0].reset_at, None);
+        assert!(
+            windows[0]
+                .reset_description
+                .as_deref()
+                .is_some_and(|d| d.starts_with("Disabled:"))
+        );
+
+        assert_eq!(windows[1].label, "Weekly Limit");
+        assert!(!is_window_disabled(&windows[1]));
+        assert!((windows[1].used_percent - 100.0).abs() < 0.01);
+        assert!(windows[1].reset_at.is_some());
     }
 }

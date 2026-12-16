@@ -544,6 +544,16 @@ fn usage_section_content(
     provider: ProviderId,
     config: &Config,
 ) -> Element<'static, Message> {
+    if provider == ProviderId::Antigravity
+        && crate::providers::antigravity::quota::is_window_disabled(window)
+    {
+        return column![
+            widget::text(window_display_label(provider, &window.label)).size(15),
+            overage_line(window.reset_description.clone().unwrap_or_default()),
+        ]
+        .spacing(6)
+        .into();
+    }
     let now = chrono::Utc::now();
     usage_block_content(
         window_display_label(provider, &window.label),
@@ -633,7 +643,7 @@ fn extra_usage_cost_bar(
 fn cost_section(provider: ProviderId, cost: &ProviderCost) -> Element<'static, Message> {
     if matches!(
         provider,
-        ProviderId::Codex | ProviderId::Grok | ProviderId::CommandCode
+        ProviderId::Antigravity | ProviderId::Codex | ProviderId::Grok | ProviderId::CommandCode
     ) {
         return credit_section(cost);
     }

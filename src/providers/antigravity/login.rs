@@ -153,7 +153,7 @@ async fn run_login_inner(
         &load_code_assist_url(),
         IDE_TYPE,
         &tokens.access_token,
-        Some(super::USER_AGENT),
+        Some(super::user_agent().as_ref()),
     )
     .await
     .unwrap_or_else(|error| {
@@ -448,7 +448,7 @@ mod tests {
     fn sample_code_assist() -> LoadCodeAssist {
         LoadCodeAssist {
             tier_id: Some("g1-pro-tier".to_string()),
-            cloudaicompanion_project: None,
+            ..LoadCodeAssist::default()
         }
     }
 

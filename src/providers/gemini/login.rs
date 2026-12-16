@@ -436,6 +436,7 @@ mod tests {
         LoadCodeAssist {
             tier_id: Some("free-tier".to_string()),
             cloudaicompanion_project: Some("example-project".to_string()),
+            ..LoadCodeAssist::default()
         }
     }
 

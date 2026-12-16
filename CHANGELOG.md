@@ -22,9 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Rate-limited refreshes no longer retry sooner than the normal backoff when
-  the provider sends `Retry-After: 0`.
-- Panel builds log only warnings to stderr, without ANSI colors, so the system
-  log gets less noise.
+  the provider sends `Retry-After: 0`, and the status message no longer shows
+  that shorter wait.
+- When stderr is not a terminal, such as in the panel or under Flatpak, YapCap
+  logs only warnings there, without ANSI colors. The daily log file keeps the
+  full level, and `RUST_LOG` still overrides both.
 
 ## [0.6.0] - 2026-09-03
 

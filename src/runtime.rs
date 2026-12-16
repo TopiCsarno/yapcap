@@ -1047,6 +1047,10 @@ mod tests {
 
         assert!(account.is_backing_off());
         assert!(retry_after - Utc::now() > chrono::Duration::seconds(290));
+        assert_eq!(
+            account.error.as_deref(),
+            Some("Rate limited by Claude — will retry automatically")
+        );
     }
 
     #[test]

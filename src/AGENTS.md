@@ -3,7 +3,7 @@
 Crate `yapcap` (binary `yapcap`). `main.rs` declares every top-level module and starts the COSMIC applet (panel mode when a `COSMIC_PANEL_*` env var is present, standalone window otherwise). Repo-wide rules and the architecture overview are in the root AGENTS.md; this file is the module map.
 
 ## Startup order (`main.rs`)
-- `i18n::init` with the desktop's requested languages, then `logging::init` (file logging; default filter `yapcap=debug` in debug builds, `yapcap=info` in release), then `cosmic::applet::run` / `cosmic::app::run`.
+- `i18n::init` with the desktop's requested languages, then `logging::init` (default filter `yapcap=debug` in debug builds, `yapcap=info` in release; stderr gets warnings only when it is not a terminal), then `cosmic::applet::run` / `cosmic::app::run`.
 
 ## Module map
 - `account_selection.rs`: selects the newly logged-in account in `Config` after login.
@@ -16,7 +16,7 @@ Crate `yapcap` (binary `yapcap`). `main.rs` declares every top-level module and 
 - `error.rs`: error types and user-facing error conversion.
 - `i18n.rs`: embeds `i18n/` (`rust-embed`) and provides the `fl!` macro.
 - `key_authentication.rs`: shared API-key account behaviour.
-- `logging.rs`: file logging setup; prunes old dated logs.
+- `logging.rs`: log filter levels, stderr and daily file logging setup; prunes old dated logs.
 - `model.rs`: shared types (`ProviderId`, `AppState`, `UsageSnapshot`, runtime states).
 - `provider_enablement.rs`: resolves whether a provider is enabled (Auto/Enabled/Disabled).
 - `refresh_owner.rs`: cross-process file lock (`refresh-owner.lock` in the state dir) so only one process refreshes.

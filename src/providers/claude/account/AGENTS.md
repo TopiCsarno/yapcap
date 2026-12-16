@@ -1,5 +1,3 @@
-# Claude Account Helpers
+# Claude Account Tests
 
-- `tests.rs` tests Claude account identity, metadata, and deduplication behavior.
-
-The parent `account.rs` owns the account implementation; this directory is reserved for account-focused test/support modules.
+`tests.rs` covers the parent `../account.rs`: email-based dedupe, that `discover_accounts` never creates accounts, accounts with and without email, and `sync_managed_account_dirs` rewriting `config_dir` to the canonical state path. Run with `cargo test providers::claude::account`. Behaviour documentation lives in `../AGENTS.md`.

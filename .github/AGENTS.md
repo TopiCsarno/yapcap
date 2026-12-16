@@ -1,3 +1,3 @@
 # GitHub Configuration
 
-Repository automation lives in `workflows/`.
+Only `workflows/` is maintained here; see `workflows/AGENTS.md`.

@@ -70,6 +70,8 @@ pub(super) fn isolated_xdg(name: &str) -> (crate::test_support::TestEnv, PathBuf
     ));
     env.set("XDG_STATE_HOME", &state_root);
     env.set("XDG_CONFIG_HOME", &state_root);
+    env.set("VIBE_HOME", state_root.join("vibe-home"));
+    env.remove("MISTRAL_API_KEY");
     (env, state_root)
 }
 

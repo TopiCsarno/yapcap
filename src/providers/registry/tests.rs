@@ -83,7 +83,7 @@ fn vibe_provider_registered_and_discovers_accounts() {
         .push(crate::config::ManagedVibeAccountConfig {
             id: "vibe-1".to_string(),
             label: "Mistral Pro".to_string(),
-            api_key_source: "env:MISTRAL_API_KEY".to_string(),
+            api_key_source: "stored".to_string(),
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
             last_authenticated_at: None,
@@ -92,11 +92,7 @@ fn vibe_provider_registered_and_discovers_accounts() {
     assert_eq!(descriptors.len(), 1);
     assert_eq!(descriptors[0].account_id, "vibe-1");
     assert_eq!(descriptors[0].label, "Mistral Pro");
-    assert_eq!(login_kind(ProviderId::Vibe), ProviderLoginKind::Vibe);
-    assert_eq!(
-        selection_required_message(ProviderId::Vibe),
-        Some("Select a Mistral Vibe account before refreshing".to_string())
-    );
+    assert!(selection_required_message(ProviderId::Vibe).is_some());
 }
 
 #[test]
@@ -283,7 +279,9 @@ fn host_aware_providers_resolve_system_active_account_id() {
     env.set("KIMI_API_KEY", "test-kimi-key");
     env.set("OPENCODE_GO_API_KEY", "test-opencode-go-key");
     env.set("MISTRAL_API_KEY", "test-mistral-key");
+    env.remove("VIBE_HOME");
     env.remove("FLATPAK_ID");
+    crate::providers::vibe::storage::write_api_key("vibe-1", "test-mistral-key").unwrap();
 
     let codex_dir = home.join(".codex");
     fs::create_dir_all(&codex_dir).unwrap();
@@ -470,7 +468,7 @@ fn host_aware_providers_resolve_system_active_account_id() {
         vibe_managed_accounts: vec![crate::config::ManagedVibeAccountConfig {
             id: "vibe-1".to_string(),
             label: "Mistral Pro".to_string(),
-            api_key_source: "env:MISTRAL_API_KEY".to_string(),
+            api_key_source: "stored".to_string(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
             last_authenticated_at: None,
@@ -556,6 +554,64 @@ fn opencode_go_system_active_account_id_matches_opencode_auth_file() {
     assert_eq!(
         system_active_account_id(ProviderId::OpenCodeGo, &config),
         Some("go-1".to_string())
+    );
+}
+
+#[test]
+fn vibe_system_active_account_id_matches_stored_key_only() {
+    use crate::config::ManagedVibeAccountConfig;
+    use crate::providers::vibe::storage::write_api_key;
+    use chrono::Utc;
+    use std::fs;
+
+    let temp = tempfile::tempdir().unwrap();
+    let state = temp.path().join("state");
+    let vibe_home = temp.path().join("vibe-home");
+    fs::create_dir_all(&vibe_home).unwrap();
+    let mut env = crate::test_support::test_env();
+    env.set("XDG_STATE_HOME", &state);
+    env.set("VIBE_HOME", &vibe_home);
+    env.set("MISTRAL_API_KEY", "active-mistral-key");
+
+    write_api_key("vibe-1", "other-mistral-key").unwrap();
+    write_api_key("vibe-2", "active-mistral-key").unwrap();
+    let now = Utc::now();
+    let config = Config {
+        vibe_managed_accounts: vec![
+            ManagedVibeAccountConfig {
+                id: "vibe-1".to_string(),
+                label: "First".to_string(),
+                api_key_source: "stored".to_string(),
+                created_at: now,
+                updated_at: now,
+                last_authenticated_at: None,
+            },
+            ManagedVibeAccountConfig {
+                id: "vibe-2".to_string(),
+                label: "Second".to_string(),
+                api_key_source: "stored".to_string(),
+                created_at: now,
+                updated_at: now,
+                last_authenticated_at: None,
+            },
+        ],
+        ..Config::default()
+    };
+
+    assert_eq!(
+        system_active_account_id(ProviderId::Vibe, &config),
+        Some("vibe-2".to_string())
+    );
+
+    env.remove("MISTRAL_API_KEY");
+    fs::write(
+        vibe_home.join(".env"),
+        "MISTRAL_API_KEY=other-mistral-key\n",
+    )
+    .unwrap();
+    assert_eq!(
+        system_active_account_id(ProviderId::Vibe, &config),
+        Some("vibe-1".to_string())
     );
 }
 

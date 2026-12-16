@@ -988,6 +988,8 @@ impl GrokError {
 pub enum VibeError {
     #[error("Mistral Vibe login required")]
     LoginRequired,
+    #[error("{}", crate::fl!("vibe-budget-permission-required"))]
+    BudgetPermissionRequired,
     #[error("Mistral Vibe usage request failed")]
     UsageRequest(#[source] reqwest::Error),
     #[error("Mistral Vibe usage endpoint returned HTTP {status}")]
@@ -1029,7 +1031,7 @@ impl VibeError {
         match self {
             Self::RateLimited { .. } => true,
             Self::UsageRequest(source) => request_could_not_reach_network(source),
-            Self::UsageHttp { status } => *status == 429 || *status >= 500,
+            Self::UsageHttp { status } => *status >= 500,
             _ => false,
         }
     }

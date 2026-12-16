@@ -5,7 +5,7 @@ use crate::key_authentication::{
     KeyAuthenticationAdapter, KeyAuthenticationTarget, prepare as prepare_key_authentication,
     prepare_for_reauth as prepare_key_authentication_for_reauth,
 };
-use crate::providers::vibe::{MISTRAL_API_KEY_ENV, storage};
+use crate::providers::vibe::{dotenv, storage};
 use chrono::{DateTime, Utc};
 
 pub use crate::key_authentication::{
@@ -39,9 +39,7 @@ impl KeyAuthenticationAdapter for VibeKeyAuthentication {
     }
 
     fn discover_api_key() -> Option<String> {
-        std::env::var(MISTRAL_API_KEY_ENV)
-            .ok()
-            .filter(|api_key| !api_key.is_empty())
+        dotenv::discover_api_key()
     }
 
     fn empty_key_error() -> String {
@@ -81,14 +79,10 @@ impl KeyAuthenticationAdapter for VibeKeyAuthentication {
         created_at: DateTime<Utc>,
         authenticated_at: DateTime<Utc>,
     ) -> Self::Account {
-        let api_key_source = std::env::var(MISTRAL_API_KEY_ENV)
-            .ok()
-            .filter(|key| !key.is_empty())
-            .map_or("stored", |_| "env:MISTRAL_API_KEY");
         ManagedVibeAccountConfig {
             id: account_id,
             label,
-            api_key_source: api_key_source.to_string(),
+            api_key_source: "stored".to_string(),
             created_at,
             updated_at: authenticated_at,
             last_authenticated_at: Some(authenticated_at),

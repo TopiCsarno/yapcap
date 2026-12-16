@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 use super::super::{LoginEventKind, LoginFlow, apply_login_success};
 use crate::account_selection::select_account_after_login;
 use crate::app::{AppModel, Config, Handle, Message, ProviderId, Task, vibe};
@@ -35,10 +37,7 @@ impl LoginFlow for VibeLoginFlow {
             .any(|a| a.id == account_id)
     }
     fn failed_state(error: String) -> Self::State {
-        let mut state = VibeLoginState::new("failed".to_string());
-        state.status = VibeLoginStatus::Failed;
-        state.error = Some(error);
-        state
+        VibeLoginState::failed(error)
     }
     fn prepare(config: Config) -> Result<(Self::State, cosmic::iced::Task<Self::Event>), String> {
         let _ = config;

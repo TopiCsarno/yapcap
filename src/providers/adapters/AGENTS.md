@@ -11,7 +11,7 @@ One `<provider>_adapter.rs` per provider implementing `ProviderAdapter` (see `..
 
 ## `adapters.rs` helpers
 - `reconcile_provider_account_descriptors`: prunes state entries and selected ids to valid descriptors, truncates selection to one, auto-selects a sole account, sets `AccountSelectionStatus` (`LoginRequired` with 0 accounts, `SelectionRequired` when none selected), and clears the "Not refreshed yet" placeholder error.
-- `*_system_active_account_id`: how the host's own login is mapped to a managed account: files (`~/.codex/auth.json`, `~/.claude.json`, `~/.gemini/google_accounts.json`, `~/.grok/auth.json`, Cursor state DB) or env vars (`MINIMAX_API_KEY`, `KIMI_API_KEY`, `MISTRAL_API_KEY`, OpenCode Go's discovery plus `OPENCODE_API_KEY`/`OPENCODE_GO_API_KEY`).
+- `*_system_active_account_id`: how the host's own login is mapped to a managed account: files (`~/.codex/auth.json`, `~/.claude.json`, `~/.gemini/google_accounts.json`, `~/.grok/auth.json`, Cursor state DB, `$VIBE_HOME/.env`) or env vars (`MINIMAX_API_KEY`, `KIMI_API_KEY`, `MISTRAL_API_KEY`, OpenCode Go's discovery plus `OPENCODE_API_KEY`/`OPENCODE_GO_API_KEY`).
 - `remove_managed_codex_account` / `remove_managed_cursor_account` are the log-and-continue storage removers used by those two adapters.
 
 ## When you change X, also update Y

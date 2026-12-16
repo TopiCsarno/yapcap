@@ -4,6 +4,7 @@ Captured or synthetic provider API responses plus small Python `probe.py` script
 
 - Subdirectories with their own AGENTS.md: `antigravity`, `claude`, `codex`, `copilot`, `cursor`, `gemini`.
 - `grok/billing_response.json`: Grok billing response sample used by `src/providers/grok/tests.rs`; no probe.
+- `vibe/`: synthetic subscription and budget responses (`subscription_response.json`, `budget_response.json`) used by `src/providers/vibe/tests.rs`; no probe.
 - `zai/`: sanitized synthetic quota responses documented in `zai/README.md` (slot mapping, percentage-vs-counter rules); not raw captures.
 
 ## Rules

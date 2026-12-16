@@ -86,6 +86,7 @@ vibe-login-editing = Enter your Mistral Vibe API key
 vibe-login-failed = Mistral Vibe login failed
 vibe-api-key-placeholder = API Key
 vibe-api-key-imported-from-opencode = Pre-filled from MISTRAL_API_KEY
+vibe-budget-permission-required = Mistral Vibe API key is missing the see_org_inference_usage permission
 zai-accounts-title = Z.AI Coding Plan Accounts
 zai-account-select-required = Select a Z.AI Coding Plan account before refreshing
 zai-account-reauth-tooltip = Re-authenticate this Z.AI Coding Plan account

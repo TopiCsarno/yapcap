@@ -232,22 +232,17 @@ pub(super) fn kimi_system_active_account_id(
 pub(super) fn vibe_system_active_account_id(
     managed_accounts: &[crate::config::ManagedVibeAccountConfig],
 ) -> Option<String> {
-    std::env::var("MISTRAL_API_KEY")
-        .ok()
-        .filter(|api_key| !api_key.is_empty())
-        .and_then(|api_key| {
-            let storage = ProviderAccountStorage::new(paths().vibe_accounts_dir);
-            managed_accounts
-                .iter()
-                .find(|account| {
-                    account.api_key_source == "env:MISTRAL_API_KEY"
-                        || storage
-                            .read_text_file(account.id.as_str(), "api_key.txt")
-                            .ok()
-                            .is_some_and(|stored_key| stored_key == api_key)
-                })
-                .map(|account| account.id.clone())
+    let api_key = crate::providers::vibe::dotenv::discover_api_key()?;
+    let storage = ProviderAccountStorage::new(paths().vibe_accounts_dir);
+    managed_accounts
+        .iter()
+        .find(|account| {
+            storage
+                .read_text_file(account.id.as_str(), "api_key.txt")
+                .ok()
+                .is_some_and(|stored_key| stored_key == api_key)
         })
+        .map(|account| account.id.clone())
 }
 
 pub(super) fn grok_system_active_account_id(

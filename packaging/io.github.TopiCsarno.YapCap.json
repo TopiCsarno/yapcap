@@ -43,7 +43,7 @@
         {
           "type": "git",
           "url": "https://github.com/TopiCsarno/yapcap.git",
-          "commit": "d846f167582e1b87f85ad26a3a059b7077ba1066"
+          "commit": "cb6d28c769afd0181ec31c75230a7152a0728a15"
         },
         "cargo-sources.json"
       ]

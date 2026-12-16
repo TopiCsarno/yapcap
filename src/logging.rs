@@ -12,7 +12,9 @@ use tracing_subscriber::{EnvFilter, fmt};
 
 pub const LOG_RETENTION_DAYS: u64 = 7;
 
-pub fn init(default_level: &str) -> Result<WorkerGuard, LoggingError> {
+const QUIET_LEVEL: &str = "warn,cosmic::theme=off";
+
+pub fn init() -> Result<WorkerGuard, LoggingError> {
     let paths = paths();
     fs::create_dir_all(&paths.log_dir).map_err(|source| LoggingError::CreateLogDir {
         path: paths.log_dir.clone(),
@@ -22,19 +24,25 @@ pub fn init(default_level: &str) -> Result<WorkerGuard, LoggingError> {
     let file_appender = tracing_appender::rolling::daily(&paths.log_dir, "yapcap.log");
     let (file_writer, guard) = tracing_appender::non_blocking(file_appender);
     let stderr_is_terminal = std::io::stderr().is_terminal();
+    let default_level = default_level();
+    let stderr_level = if stderr_is_terminal {
+        default_level.as_str()
+    } else {
+        QUIET_LEVEL
+    };
 
     tracing_subscriber::registry()
         .with(
             fmt::layer()
                 .with_writer(std::io::stderr)
                 .with_ansi(stderr_is_terminal)
-                .with_filter(env_filter(stderr_level(default_level, stderr_is_terminal))),
+                .with_filter(env_filter(stderr_level)),
         )
         .with(
             fmt::layer()
                 .with_writer(file_writer)
                 .with_ansi(false)
-                .with_filter(env_filter(default_level)),
+                .with_filter(env_filter(&default_level)),
         )
         .try_init()
         .map_err(LoggingError::InitTracing)?;
@@ -42,14 +50,13 @@ pub fn init(default_level: &str) -> Result<WorkerGuard, LoggingError> {
     Ok(guard)
 }
 
-const NON_TERMINAL_STDERR_LEVEL: &str = "warn,cosmic::theme=off";
-
-fn stderr_level(default_level: &str, stderr_is_terminal: bool) -> &str {
-    if stderr_is_terminal {
-        default_level
+fn default_level() -> String {
+    let yapcap_level = if cfg!(debug_assertions) {
+        "debug"
     } else {
-        NON_TERMINAL_STDERR_LEVEL
-    }
+        "info"
+    };
+    format!("{QUIET_LEVEL},yapcap={yapcap_level}")
 }
 
 fn env_filter(default_level: &str) -> EnvFilter {
@@ -103,19 +110,6 @@ mod tests {
         assert!(!dir.exists());
         fs::create_dir_all(&dir).unwrap();
         assert!(dir.exists());
-    }
-
-    #[test]
-    fn stderr_uses_default_level_in_terminal() {
-        assert_eq!(stderr_level("warn,yapcap=info", true), "warn,yapcap=info");
-    }
-
-    #[test]
-    fn stderr_only_logs_warnings_outside_terminal() {
-        assert_eq!(
-            stderr_level("warn,yapcap=info", false),
-            NON_TERMINAL_STDERR_LEVEL
-        );
     }
 
     #[test]

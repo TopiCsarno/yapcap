@@ -29,12 +29,7 @@ fn main() -> cosmic::iced::Result {
     let requested_languages = i18n_embed::DesktopLanguageRequester::requested_languages();
     i18n::init(&requested_languages);
 
-    let default_level = if cfg!(debug_assertions) {
-        "warn,cosmic::theme=off,yapcap=debug"
-    } else {
-        "warn,cosmic::theme=off,yapcap=info"
-    };
-    let _log_guard = logging::init(default_level).ok();
+    let _log_guard = logging::init().ok();
 
     if running_in_cosmic_panel() {
         cosmic::applet::run::<app::AppModel>(app::LaunchMode::Panel)

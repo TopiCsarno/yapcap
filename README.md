@@ -276,7 +276,9 @@ YapCap stores provider credentials under YapCap-owned account storage and calls 
 | `~/.config/cosmic/io.github.TopiCsarno.YapCap/v600/` | Settings (provider toggles, accounts, display options) |
 | `~/.cache/yapcap/snapshots.json` | Former cached usage state; current builds leave it on disk but do not load it |
 | `~/.local/state/yapcap/<provider>-accounts/` | Managed credential copies (`<provider>` is one of `codex`, `claude`, `cursor`, `antigravity`, `gemini`, `copilot`, `minimax`, `zai`, `kimi`, `opencode-go`, `command-code`, `grok`) |
-| `~/.local/state/yapcap/logs/yapcap.log.YYYY-MM-DD` | Daily log output |
+| `~/.local/state/yapcap/logs/yapcap.log.YYYY-MM-DD` | Daily log output at the full level |
+
+When stderr is not a terminal, as in the panel, YapCap writes only warnings and errors there, so the system journal stays quiet. Set `RUST_LOG` to override the level for both stderr and the log file.
 
 **Flatpak** (`io.github.TopiCsarno.YapCap`): YapCap account state and logs live only under `~/.var/app/io.github.TopiCsarno.YapCap/data/yapcap/`. Old Flatpak snapshot caches under `~/.var/app/io.github.TopiCsarno.YapCap/cache/yapcap/` may remain on disk but are no longer active runtime state. The manifest mounts host `~/.config/cosmic` read-write for COSMIC app settings (not `xdg-config/cosmic`, for compatibility with Flatpak path resolution).
 

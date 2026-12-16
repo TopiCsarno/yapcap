@@ -5,7 +5,7 @@ All notable changes to YapCap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## 0.7.0
 
 ### Added
 
@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credential import/restore, managed accounts, and host Active matching.
 - Added Z.AI Coding Plan usage tracking with managed API keys, five-hour, weekly,
   and optional MCP windows, plus content-aware OpenCode key detection and prefill.
+- Added a Polish translation.
 
 ### Fixed
 
@@ -27,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When stderr is not a terminal, such as in the panel or under Flatpak, YapCap
   logs only warnings there, without ANSI colors. The daily log file keeps the
   full level, and `RUST_LOG` still overrides both.
+- Signing in again from one YapCap instance, such as a second panel, now
+  clears the account's "action required" state in every instance and keeps it
+  cleared after a restart.
 
 ## [0.6.0] - 2026-09-03
 

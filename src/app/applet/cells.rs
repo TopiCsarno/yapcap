@@ -1,7 +1,8 @@
 use super::{
     AppletBarLayout, applet_bar_layout, applet_button_size, applet_fallback_button_size,
-    applet_fallback_indicator, applet_indicator, applet_paddings,
+    applet_fallback_indicator, applet_indicator, applet_paddings, select_provider,
 };
+use crate::app::arizona::DashboardState;
 use crate::app::{
     APPLET_CELL_SPACING, Alignment, AppState, Config, Element, Message, PanelIconStyle, ProviderId,
     row,
@@ -46,24 +47,41 @@ pub(in crate::app) fn panel_indicator<'a>(
     state: &AppState,
     config: &Config,
     core: &cosmic::Core,
+    dashboard: &DashboardState,
 ) -> Element<'a, Message> {
-    let cells = panel_cells(state, config);
-    let indicator = |cell: &PanelCell<'_>| {
-        applet_indicator(
-            cell.account.provider,
-            cell.layout,
+    let mut indicators: Vec<_> = panel_cells(state, config)
+        .iter()
+        .map(|cell| {
+            applet_indicator(
+                cell.account.provider,
+                cell.layout,
+                Some(cell.layout.primary),
+                config.panel_icon_style,
+                core,
+            )
+        })
+        .collect();
+    if arizona_panel_selected(state, config) {
+        let percent = dashboard.panel_percent(config.usage_amount_format);
+        indicators.push(applet_indicator(
+            ProviderId::Arizona,
+            AppletBarLayout::single_bar(percent.unwrap_or_default()),
+            percent,
             config.panel_icon_style,
             core,
-        )
-    };
-    match cells.as_slice() {
-        [] => applet_fallback_indicator(core),
-        [cell] => indicator(cell),
-        _ => row(cells.iter().map(indicator))
-            .spacing(APPLET_CELL_SPACING)
-            .align_y(Alignment::Center)
-            .into(),
+        ));
     }
+    if indicators.is_empty() {
+        return applet_fallback_indicator(core);
+    }
+    row(indicators)
+        .spacing(APPLET_CELL_SPACING)
+        .align_y(Alignment::Center)
+        .into()
+}
+
+fn arizona_panel_selected(state: &AppState, config: &Config) -> bool {
+    select_provider(config.selected_provider, state) == ProviderId::Arizona
 }
 
 pub(in crate::app) fn panel_button_size(
@@ -74,7 +92,7 @@ pub(in crate::app) fn panel_button_size(
     panel_cells_size(
         core,
         config.panel_icon_style,
-        panel_cells(state, config).len(),
+        panel_cells(state, config).len() + usize::from(arizona_panel_selected(state, config)),
     )
 }
 

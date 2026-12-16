@@ -21,6 +21,7 @@ pub(super) fn test_app() -> AppModel {
         provider_viewport_offset: 0,
         popup_route: crate::app::PopupRoute::ProviderDetail,
         update_status: crate::updates::UpdateStatus::Unchecked,
+        arizona_dashboard: Default::default(),
         launch_mode: crate::app::LaunchMode::Standalone,
         shared_control: Default::default(),
         process_info: crate::refresh_owner::ProcessInfo {

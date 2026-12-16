@@ -616,16 +616,22 @@ mod tests {
     }
 
     #[test]
-    fn load_initial_state_includes_grok_in_canonical_order() {
+    fn load_initial_state_adds_arizona_after_grok_and_leaves_it_disabled() {
         let config = Config::default();
         let state = load_initial_state(
             &config,
             &crate::detection::DetectionSnapshot::default(),
             None,
         );
-        assert!(state.provider(ProviderId::Grok).is_some());
-        let last_provider = state.providers.last().map(|p| p.provider);
-        assert_eq!(last_provider, Some(ProviderId::Grok));
+        let last_providers: Vec<_> = state
+            .providers
+            .iter()
+            .rev()
+            .take(2)
+            .map(|p| p.provider)
+            .collect();
+        assert_eq!(last_providers, [ProviderId::Arizona, ProviderId::Grok]);
+        assert!(!state.provider(ProviderId::Arizona).unwrap().enabled);
     }
 
     #[test]

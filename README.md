@@ -2,7 +2,7 @@
 
 # YapCap
 
-**A native COSMIC panel applet that tracks AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, GitHub Copilot, Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, and Grok.**
+**A native COSMIC panel applet that tracks AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, GitHub Copilot, Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, Grok, and Arizona AI Assistant.**
 
 <img src="resources/screenshots/screenshot-hero.png" alt="YapCap panel applet" width="780" />
 
@@ -18,7 +18,7 @@
 
 ## What it does
 
-YapCap lives in your COSMIC panel and shows how much of your AI coding quota you've used — without sending anything to a third party. All data is fetched directly from provider APIs using accounts you add in YapCap. No telemetry, no cloud sync, no separate account needed.
+YapCap lives in your COSMIC panel and shows how much of your AI coding quota you've used. Managed accounts fetch usage directly from provider APIs. No telemetry, no cloud sync, no separate account needed.
 
 ## Highlights
 
@@ -35,6 +35,7 @@ YapCap lives in your COSMIC panel and shows how much of your AI coding quota you
     - **OpenCode Go** — API key usage tracking with 5-hour, weekly, and monthly windows
     - **Command Code** — extra credits and service-reported 5-hour/weekly limits with reset times
     - **Grok** — subscription usage shown as a weekly window + available prepaid credits
+    - **Arizona AI Assistant** — on-demand spending and allowance from the signed-in University of Arizona dashboard
 - 👥 **Multi-account support** — add, switch, and remove accounts per provider. The popup pages through stored accounts one at a time, while accounts marked for panel visibility can appear side-by-side as compact panel cells.
 - 🔎 **Automatic discovery** — detected providers appear automatically, provider availability updates live, and an empty setup opens Manage providers. Gemini remains opt-in and must be enabled manually.
 - 🔐 **In-app login** — guided browser login for Codex, Claude, Antigravity, Gemini, Copilot, and Grok; API-key forms for Minimax, Z.AI, Kimi, and OpenCode Go; browser sign-in, API-key fallback, and explicit CLI import for Command Code; Cursor scans the local IDE state.
@@ -179,9 +180,21 @@ just install
 4. Open **Manage providers** (the header's list icon) to enable any provider, including one that was not detected. Return to the popup and select its provider tab; use the arrow controls to reach tabs beyond the six visible slots.
 5. Use the provider's setup action to add its first account. Once connected, **Manage accounts** on the account card opens account settings; the card's arrows switch between saved accounts.
 
+### Arizona AI Assistant
+
+1. Enable **Arizona AI Assistant** under **Manage providers**, then select its
+   three-bar icon in the applet.
+2. In the browser setup page that opens, install the companion extension in
+   the profile YapCap opens. Firefox and Zen use the bundled Mozilla-signed
+   extension. Click **Browser setup** to reopen the page.
+   [Browser companion setup](browser/arizona/README.md)
+3. Click **Refresh from browser** and sign in with NetID if prompted. The popup
+   shows the dashboard's spending, allowance, and time of the last successful
+   refresh. The panel can show the corresponding usage bar or percentage.
+
 ## Accounts
 
-Each provider supports multiple accounts. Select its popup tab and open **Manage accounts** on the account card, or use the setup action when no account has been added yet.
+Providers with managed accounts support multiple accounts. Select its popup tab and open **Manage accounts** on the account card, or use the setup action when no account has been added yet.
 
 - **Add account** — starts Codex, Claude, Antigravity, Gemini, or Grok browser OAuth, GitHub Copilot device login, Minimax/Z.AI/Kimi/OpenCode Go API-key entry, or Cursor IDE scanning. Claude asks you to paste the browser's authorization code back into YapCap. Grok also offers explicit import from the Grok CLI.
 - **Switch account** — select an account row or use the account card's arrows to change the active account shown in the popup. This does not switch the host tool's account or its Active badge.

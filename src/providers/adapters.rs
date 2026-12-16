@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 mod antigravity_adapter;
+mod arizona_adapter;
 mod claude_adapter;
 mod codex_adapter;
 mod command_code_adapter;
@@ -35,6 +36,7 @@ pub(super) fn adapter(provider: ProviderId) -> &'static dyn ProviderAdapter {
         ProviderId::OpenCodeGo => &OPENCODE_GO_ADAPTER,
         ProviderId::Grok => &GROK_ADAPTER,
         ProviderId::CommandCode => &COMMAND_CODE_ADAPTER,
+        ProviderId::Arizona => &arizona_adapter::ArizonaAdapter,
     }
 }
 

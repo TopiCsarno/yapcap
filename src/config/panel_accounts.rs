@@ -21,11 +21,12 @@ impl Config {
             ProviderId::OpenCodeGo => &self.panel_opencode_go_account_ids,
             ProviderId::Grok => &self.panel_grok_account_ids,
             ProviderId::CommandCode => &self.panel_command_code_account_ids,
+            ProviderId::Arizona => &[],
         }
     }
 
-    pub fn panel_account_ids_mut(&mut self, provider: ProviderId) -> &mut Vec<String> {
-        match provider {
+    pub fn panel_account_ids_mut(&mut self, provider: ProviderId) -> Option<&mut Vec<String>> {
+        Some(match provider {
             ProviderId::Codex => &mut self.panel_codex_account_ids,
             ProviderId::Claude => &mut self.panel_claude_account_ids,
             ProviderId::Cursor => &mut self.panel_cursor_account_ids,
@@ -38,7 +39,8 @@ impl Config {
             ProviderId::OpenCodeGo => &mut self.panel_opencode_go_account_ids,
             ProviderId::Grok => &mut self.panel_grok_account_ids,
             ProviderId::CommandCode => &mut self.panel_command_code_account_ids,
-        }
+            ProviderId::Arizona => return None,
+        })
     }
 }
 
@@ -52,7 +54,9 @@ pub fn dedupe_account_ids(ids: &mut Vec<String>) -> bool {
 pub fn migrate_panel_account_flags(context: &cosmic_config::Config, config: &mut Config) -> bool {
     let mut migrated = false;
     for provider in ProviderId::ALL {
-        let key = panel_account_ids_key(provider);
+        let Some(key) = panel_account_ids_key(provider) else {
+            continue;
+        };
         if !matches!(
             context.get::<Vec<String>>(key),
             Err(cosmic_config::Error::NotFound | cosmic_config::Error::NoConfigDirectory)
@@ -61,16 +65,18 @@ pub fn migrate_panel_account_flags(context: &cosmic_config::Config, config: &mut
         }
         let mut account_ids = config.selected_account_ids(provider).to_vec();
         dedupe_account_ids(&mut account_ids);
-        if context.set(key, account_ids.clone()).is_ok() {
-            *config.panel_account_ids_mut(provider) = account_ids;
+        if let Some(panel_ids) = config.panel_account_ids_mut(provider)
+            && context.set(key, account_ids.clone()).is_ok()
+        {
+            *panel_ids = account_ids;
             migrated = true;
         }
     }
     migrated
 }
 
-pub(super) fn panel_account_ids_key(provider: ProviderId) -> &'static str {
-    match provider {
+pub(super) fn panel_account_ids_key(provider: ProviderId) -> Option<&'static str> {
+    Some(match provider {
         ProviderId::Codex => "panel_codex_account_ids",
         ProviderId::Claude => "panel_claude_account_ids",
         ProviderId::Cursor => "panel_cursor_account_ids",
@@ -83,7 +89,8 @@ pub(super) fn panel_account_ids_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "panel_opencode_go_account_ids",
         ProviderId::Grok => "panel_grok_account_ids",
         ProviderId::CommandCode => "panel_command_code_account_ids",
-    }
+        ProviderId::Arizona => return None,
+    })
 }
 
 #[cfg(test)]
@@ -107,9 +114,11 @@ mod tests {
             ["codex-selected"]
         );
         for provider in ProviderId::ALL {
+            let Some(key) = panel_account_ids_key(provider) else {
+                continue;
+            };
             assert_eq!(
-                ctx.get::<Vec<String>>(panel_account_ids_key(provider))
-                    .unwrap(),
+                ctx.get::<Vec<String>>(key).unwrap(),
                 config.panel_account_ids(provider)
             );
         }
@@ -154,7 +163,9 @@ mod tests {
         let mut value = serde_json::to_value(Config::default()).unwrap();
         let object = value.as_object_mut().unwrap();
         for provider in ProviderId::ALL {
-            object.remove(panel_account_ids_key(provider));
+            if let Some(key) = panel_account_ids_key(provider) {
+                object.remove(key);
+            }
         }
 
         let config: Config = serde_json::from_value(value).unwrap();
@@ -170,14 +181,18 @@ mod tests {
         let old = Config::default();
         let mut new = Config::default();
         for provider in ProviderId::ALL {
-            *new.panel_account_ids_mut(provider) = vec![format!("{provider:?}-panel")];
+            if let Some(ids) = new.panel_account_ids_mut(provider) {
+                *ids = vec![format!("{provider:?}-panel")];
+            }
         }
 
         crate::config::write_changed_config_entries(&ctx, &old, &new).unwrap();
 
         let mut watched = Config::default();
         for provider in ProviderId::ALL {
-            let key = panel_account_ids_key(provider);
+            let Some(key) = panel_account_ids_key(provider) else {
+                continue;
+            };
             assert_eq!(
                 ctx.get::<Vec<String>>(key).unwrap(),
                 new.panel_account_ids(provider),

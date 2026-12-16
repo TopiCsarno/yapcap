@@ -246,16 +246,6 @@ fn request_could_not_reach_network(error: &reqwest::Error) -> bool {
     error.is_connect() || (!error.is_status() && error.is_timeout())
 }
 
-fn format_retry_secs(secs: u64) -> String {
-    if secs >= 3600 {
-        format!("{}h", secs / 3600)
-    } else if secs >= 60 {
-        format!("{}m", secs / 60)
-    } else {
-        format!("{secs}s")
-    }
-}
-
 #[derive(Debug, Error)]
 pub enum CodexError {
     #[error("failed to read Codex account storage: {0}")]
@@ -338,8 +328,7 @@ pub enum ClaudeError {
     UsageRequest(#[source] reqwest::Error),
     #[error("Claude token unauthorized or expired")]
     Unauthorized,
-    #[error("Rate limited by Claude{} — will retry automatically",
-        .retry_after_secs.map_or(String::new(), |s| format!(" (retry in {})", format_retry_secs(s))))]
+    #[error("Rate limited by Claude — will retry automatically")]
     RateLimited { retry_after_secs: Option<u64> },
     #[error("claude token refresh request failed")]
     TokenRefreshRequest(#[source] reqwest::Error),
@@ -484,8 +473,7 @@ pub enum GeminiError {
     TokenRefreshDecode(#[source] reqwest::Error),
     #[error("failed to parse gemini token refresh response: {0}")]
     TokenRefreshParse(String),
-    #[error("Rate limited by Gemini{} — will retry automatically",
-        .retry_after_secs.map_or(String::new(), |s| format!(" (retry in {})", format_retry_secs(s))))]
+    #[error("Rate limited by Gemini — will retry automatically")]
     RateLimited { retry_after_secs: Option<u64> },
     #[error("Gemini login required")]
     Unauthorized,
@@ -575,8 +563,7 @@ pub enum CopilotError {
         #[source]
         source: chrono::ParseError,
     },
-    #[error("Rate limited by Copilot{} — will retry automatically",
-        .retry_after_secs.map_or(String::new(), |s| format!(" (retry in {})", format_retry_secs(s))))]
+    #[error("Rate limited by Copilot — will retry automatically")]
     RateLimited { retry_after_secs: Option<u64> },
     #[error("Unrecognized Copilot response: {detail}")]
     UnrecognizedResponse { detail: String },
@@ -784,8 +771,7 @@ pub enum AntigravityError {
     TokenRefreshDecode(#[source] reqwest::Error),
     #[error("failed to parse antigravity token refresh response: {0}")]
     TokenRefreshParse(String),
-    #[error("Rate limited by Antigravity{} — will retry automatically",
-        .retry_after_secs.map_or(String::new(), |s| format!(" (retry in {})", format_retry_secs(s))))]
+    #[error("Rate limited by Antigravity — will retry automatically")]
     RateLimited { retry_after_secs: Option<u64> },
     #[error("Antigravity login required")]
     Unauthorized,
@@ -912,8 +898,7 @@ pub enum GrokError {
     UsageRequest(#[source] reqwest::Error),
     #[error("Grok login required")]
     Unauthorized,
-    #[error("Rate limited by Grok{} — will retry automatically",
-        .retry_after_secs.map_or(String::new(), |s| format!(" (retry in {})", format_retry_secs(s))))]
+    #[error("Rate limited by Grok — will retry automatically")]
     RateLimited { retry_after_secs: Option<u64> },
     #[error("grok token refresh request failed")]
     TokenRefreshRequest(#[source] reqwest::Error),

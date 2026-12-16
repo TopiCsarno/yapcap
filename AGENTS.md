@@ -11,7 +11,7 @@ settings.
 - Subdirectory `AGENTS.md` files hold local file maps, invariants, and test
   locations. Read the most specific one before editing there.
 - Maintainer issue notes are local markdown files under the untracked `issues/`
-  directory.
+  directory; contributors use GitHub issues as described in CONTRIBUTING.md.
 
 ## Verify every change
 

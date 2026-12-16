@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/tag/TopiCsarno/yapcap?label=release&sort=semver)](https://github.com/TopiCsarno/yapcap/releases/latest)
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-[Report a bug](https://github.com/TopiCsarno/yapcap/issues)
+[Report a bug](https://github.com/TopiCsarno/yapcap/issues) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -296,6 +296,12 @@ YapCap stores provider credentials under YapCap-owned account storage and calls 
 - **Kimi uses API keys.** Add a Kimi for Coding account with its API key; an
   optional one-time prefill can come from OpenCode's local `auth.json`, but the
   file is never read during usage refresh.
+
+## Contributing
+
+Contributions are welcome, including AI-assisted ones. Open an issue describing
+the problem and your proposed solution first; pull requests are accepted only
+for accepted issues. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

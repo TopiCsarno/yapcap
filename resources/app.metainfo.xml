@@ -194,6 +194,14 @@
     <keyword xml:lang="pl">Aplet</keyword>
   </keywords>
   <releases>
+    <release type="stable" version="0.7.0" date="2026-12-16">
+      <description>
+        <p>Adds Command Code, Grok, and Z.AI Coding Plan as providers.</p>
+        <p>Adds per-account panel visibility, showing marked accounts side by side as compact panel cells.</p>
+        <p>Adds a Polish translation.</p>
+        <p>Fixes rate-limit backoff when a provider sends Retry-After: 0, keeps signing in again in sync across panel instances, and reduces log noise outside a terminal.</p>
+      </description>
+    </release>
     <release type="stable" version="0.6.0" date="2026-09-03">
       <description>
         <p>Adds Google Antigravity as a provider with Google OAuth login and grouped usage windows.</p>

@@ -16,6 +16,7 @@ pub const GEN_LANG_CLIENT_PROJECT_PREFIX: &str = "gen-lang-client";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LoadCodeAssist {
     pub tier_id: Option<String>,
+    pub paid_tier_id: Option<String>,
     pub cloudaicompanion_project: Option<String>,
 }
 
@@ -31,29 +32,41 @@ struct RawTier {
 struct RawLoadCodeAssist {
     #[serde(default, rename = "currentTier")]
     current_tier: Option<RawTier>,
+    #[serde(default, rename = "paidTier")]
+    paid_tier: Option<RawTier>,
     #[serde(default, rename = "cloudaicompanionProject")]
     cloudaicompanion_project: Option<String>,
+}
+
+fn trimmed_non_empty(value: Option<String>) -> Option<String> {
+    value
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
 }
 
 pub fn parse_load_code_assist(raw: &str) -> Result<LoadCodeAssist, String> {
     let parsed: RawLoadCodeAssist = serde_json::from_str(raw)
         .map_err(|error| format!("failed to decode loadCodeAssist response: {error}"))?;
-    let tier_id = parsed
-        .current_tier
-        .as_ref()
-        .and_then(|tier| tier.id.clone());
-    let cloudaicompanion_project = parsed
-        .cloudaicompanion_project
-        .filter(|value| !value.trim().is_empty())
-        .or_else(|| {
-            parsed
-                .current_tier
-                .as_ref()
-                .and_then(|tier| tier.cloudaicompanion_project.clone())
-                .filter(|value| !value.trim().is_empty())
+    let tier_id = trimmed_non_empty(
+        parsed
+            .current_tier
+            .as_ref()
+            .and_then(|tier| tier.id.clone()),
+    );
+    let paid_tier_id =
+        trimmed_non_empty(parsed.paid_tier.as_ref().and_then(|tier| tier.id.clone()));
+    let cloudaicompanion_project =
+        trimmed_non_empty(parsed.cloudaicompanion_project).or_else(|| {
+            trimmed_non_empty(
+                parsed
+                    .current_tier
+                    .as_ref()
+                    .and_then(|tier| tier.cloudaicompanion_project.clone()),
+            )
         });
     Ok(LoadCodeAssist {
         tier_id,
+        paid_tier_id,
         cloudaicompanion_project,
     })
 }
@@ -344,6 +357,50 @@ mod tests {
         let raw = r#"{"currentTier":{"id":"standard-tier","cloudaicompanion_project":"proj-1"}}"#;
         let parsed = parse_load_code_assist(raw).expect("parsed");
         assert_eq!(parsed.tier_id.as_deref(), Some("standard-tier"));
+        assert_eq!(parsed.paid_tier_id, None);
         assert_eq!(parsed.cloudaicompanion_project.as_deref(), Some("proj-1"));
+    }
+
+    fn load_antigravity_fixture(name: &str) -> LoadCodeAssist {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures/antigravity")
+            .join(name);
+        let fixture = std::fs::read_to_string(path).expect("fixture");
+        let captured: serde_json::Value = serde_json::from_str(&fixture).expect("json");
+        let body = captured["body_text"].as_str().expect("body_text");
+        parse_load_code_assist(body).expect("parsed")
+    }
+
+    #[test]
+    fn parses_antigravity_paid_tier_without_changing_current_tier() {
+        let parsed = load_antigravity_fixture("load_code_assist_response.json");
+        assert_eq!(parsed.tier_id.as_deref(), Some("free-tier"));
+        assert_eq!(parsed.paid_tier_id.as_deref(), Some("g1-pro-tier"));
+    }
+
+    #[test]
+    fn parses_antigravity_free_tier_fixture() {
+        let parsed = load_antigravity_fixture("load_code_assist_free_response.json");
+        assert_eq!(parsed.tier_id.as_deref(), Some("free-tier"));
+        assert_eq!(parsed.paid_tier_id.as_deref(), Some("free-tier"));
+    }
+
+    #[test]
+    fn trims_tier_ids_and_treats_blank_or_empty_paid_tier_as_none() {
+        let padded = r#"{"currentTier":{"id":" free-tier "},"paidTier":{"id":" g1-pro-tier "}}"#;
+        let parsed = parse_load_code_assist(padded).expect("parsed");
+        assert_eq!(parsed.tier_id.as_deref(), Some("free-tier"));
+        assert_eq!(parsed.paid_tier_id.as_deref(), Some("g1-pro-tier"));
+
+        for raw in [
+            r#"{"currentTier":{"id":"standard-tier"},"paidTier":null}"#,
+            r#"{"currentTier":{"id":"standard-tier"},"paidTier":{}}"#,
+            r#"{"currentTier":{"id":"standard-tier"},"paidTier":{"id":""}}"#,
+            r#"{"currentTier":{"id":"standard-tier"},"paidTier":{"id":"   "}}"#,
+        ] {
+            let parsed = parse_load_code_assist(raw).expect("parsed");
+            assert_eq!(parsed.tier_id.as_deref(), Some("standard-tier"));
+            assert_eq!(parsed.paid_tier_id, None);
+        }
     }
 }

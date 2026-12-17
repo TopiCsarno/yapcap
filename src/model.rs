@@ -4,9 +4,13 @@ use crate::usage_display;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+mod quota_groups;
+
+pub use quota_groups::QuotaGroupSelection;
+
 pub const STALE_THRESHOLD: chrono::Duration = chrono::Duration::minutes(10);
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderId {
     Codex,
@@ -130,33 +134,6 @@ impl UsageSnapshot {
     #[must_use]
     pub fn headline_window(&self) -> Option<&UsageWindow> {
         self.windows.get(self.headline.0)
-    }
-
-    #[must_use]
-    pub fn applet_windows(&self) -> Option<AppletWindows<'_>> {
-        if self.provider == ProviderId::Cursor {
-            return self.windows.first().map(|primary| AppletWindows {
-                primary,
-                secondary: self.windows.get(2).or_else(|| self.windows.get(1)),
-            });
-        }
-        if self.provider == ProviderId::Antigravity {
-            let five_hour: Vec<&UsageWindow> = self
-                .windows
-                .iter()
-                .filter(|window| window.window_seconds == Some(5 * 3600))
-                .collect();
-            if let [primary, secondary, ..] = five_hour.as_slice() {
-                return Some(AppletWindows {
-                    primary,
-                    secondary: Some(secondary),
-                });
-            }
-        }
-        self.windows.first().map(|primary| AppletWindows {
-            primary,
-            secondary: self.windows.get(1),
-        })
     }
 }
 
@@ -417,77 +394,6 @@ mod tests {
     }
 
     #[test]
-    fn applet_windows_returns_first_two() {
-        let snapshot = snapshot(ProviderId::Codex);
-        let windows = snapshot.applet_windows().unwrap();
-        assert_eq!(windows.primary.label, "first");
-        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("second"));
-    }
-
-    #[test]
-    fn applet_windows_preserves_single_window_shape() {
-        let mut snapshot = snapshot(ProviderId::Copilot);
-        snapshot.windows = vec![window("premium_interactions")];
-        let windows = snapshot.applet_windows().unwrap();
-        assert_eq!(windows.primary.label, "premium_interactions");
-        assert_eq!(windows.secondary.map(|w| w.label.as_str()), None);
-    }
-
-    fn five_hour_window(label: &str) -> UsageWindow {
-        UsageWindow {
-            label: label.to_string(),
-            used_percent: 10.0,
-            reset_at: None,
-            window_seconds: Some(5 * 3600),
-            reset_description: None,
-            group: None,
-        }
-    }
-
-    fn weekly_window(label: &str) -> UsageWindow {
-        UsageWindow {
-            label: label.to_string(),
-            used_percent: 10.0,
-            reset_at: None,
-            window_seconds: Some(7 * 24 * 3600),
-            reset_description: None,
-            group: None,
-        }
-    }
-
-    #[test]
-    fn antigravity_applet_selects_two_five_hour_windows_in_order() {
-        let mut snap = snapshot(ProviderId::Antigravity);
-        snap.windows = vec![
-            weekly_window("Gemini Weekly"),
-            five_hour_window("Gemini 5h"),
-            weekly_window("3p Weekly"),
-            five_hour_window("3p 5h"),
-        ];
-        let windows = snap.applet_windows().unwrap();
-        assert_eq!(windows.primary.label, "Gemini 5h");
-        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("3p 5h"));
-    }
-
-    #[test]
-    fn antigravity_applet_falls_back_to_first_two_when_fewer_than_two_five_hour() {
-        let mut snap = snapshot(ProviderId::Antigravity);
-        snap.windows = vec![weekly_window("Weekly"), five_hour_window("5h")];
-        let windows = snap.applet_windows().unwrap();
-        assert_eq!(windows.primary.label, "Weekly");
-        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("5h"));
-    }
-
-    #[test]
-    fn antigravity_applet_falls_back_when_no_five_hour_windows() {
-        let mut snap = snapshot(ProviderId::Antigravity);
-        snap.windows = vec![weekly_window("A"), weekly_window("B")];
-        let windows = snap.applet_windows().unwrap();
-        assert_eq!(windows.primary.label, "A");
-        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("B"));
-    }
-
-    #[test]
     fn usage_window_group_round_trips_and_defaults_to_none() {
         let json = r#"{"label":"x","used_percent":1.0,"reset_at":null,"reset_description":null}"#;
         let parsed: UsageWindow = serde_json::from_str(json).unwrap();
@@ -497,15 +403,6 @@ mod tests {
         let round: UsageWindow =
             serde_json::from_str(&serde_json::to_string(&grouped).unwrap()).unwrap();
         assert_eq!(round.group.as_deref(), Some("Gemini Models"));
-    }
-
-    #[test]
-    fn cursor_applet_windows_use_total_and_api() {
-        let mut snap = snapshot(ProviderId::Cursor);
-        snap.windows = vec![window("Total"), window("Auto + Composer"), window("API")];
-        let windows = snap.applet_windows().unwrap();
-        assert_eq!(windows.primary.label, "Total");
-        assert_eq!(windows.secondary.map(|w| w.label.as_str()), Some("API"));
     }
 
     #[test]

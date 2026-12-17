@@ -1,0 +1,66 @@
+{
+  "body_json": {
+    "description": "Within each group, models share a weekly limit and a 5-hour limit. Quota is consumed proportionally to the cost of the tokens. Thus, limits will last longer with shorter tasks or using more cost-effective models. The 5-hour limit smooths out aggregate demand to fairly distribute global capacity across all users, while your weekly limit is tied directly to your individual tier.",
+    "groups": [
+      {
+        "buckets": [
+          {
+            "bucketId": "gemini-weekly",
+            "displayName": "Weekly Limit Remaining",
+            "remainingFraction": 1,
+            "resetTime": "2026-12-23T20:42:08Z",
+            "window": "weekly"
+          },
+          {
+            "bucketId": "gemini-5h",
+            "displayName": "Five Hour Limit Remaining",
+            "remainingFraction": 1,
+            "resetTime": "2026-12-17T01:42:08Z",
+            "window": "5h"
+          }
+        ],
+        "description": "Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen",
+        "displayName": "Gemini Models"
+      },
+      {
+        "buckets": [
+          {
+            "bucketId": "3p-weekly",
+            "displayName": "Weekly Limit Remaining",
+            "remainingFraction": 1,
+            "window": "weekly"
+          },
+          {
+            "bucketId": "3p-5h",
+            "displayName": "Five Hour Limit Remaining",
+            "remainingFraction": 1,
+            "window": "5h"
+          }
+        ],
+        "description": "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5",
+        "displayName": "Claude and GPT models"
+      }
+    ]
+  },
+  "body_text": "{\n  \"groups\": [\n    {\n      \"buckets\": [\n        {\n          \"bucketId\": \"gemini-weekly\",\n          \"displayName\": \"Weekly Limit Remaining\",\n          \"window\": \"weekly\",\n          \"resetTime\": \"2026-12-23T20:42:08Z\",\n          \"remainingFraction\": 1\n        },\n        {\n          \"bucketId\": \"gemini-5h\",\n          \"displayName\": \"Five Hour Limit Remaining\",\n          \"window\": \"5h\",\n          \"resetTime\": \"2026-12-17T01:42:08Z\",\n          \"remainingFraction\": 1\n        }\n      ],\n      \"displayName\": \"Gemini Models\",\n      \"description\": \"Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen\"\n    },\n    {\n      \"buckets\": [\n        {\n          \"bucketId\": \"3p-weekly\",\n          \"displayName\": \"Weekly Limit Remaining\",\n          \"window\": \"weekly\",\n          \"remainingFraction\": 1\n        },\n        {\n          \"bucketId\": \"3p-5h\",\n          \"displayName\": \"Five Hour Limit Remaining\",\n          \"window\": \"5h\",\n          \"remainingFraction\": 1\n        }\n      ],\n      \"displayName\": \"Claude and GPT models\",\n      \"description\": \"Models within this group: Claude Opus 5.5, Claude Sonnet 5.5\"\n    }\n  ],\n  \"description\": \"Within each group, models share a weekly limit and a 5-hour limit. Quota is consumed proportionally to the cost of the tokens. Thus, limits will last longer with shorter tasks or using more cost-effective models. The 5-hour limit smooths out aggregate demand to fairly distribute global capacity across all users, while your weekly limit is tied directly to your individual tier.\"\n}\n",
+  "endpoint": "retrieve_user_quota",
+  "method": "POST",
+  "requested_at": "2026-12-16T20:42:08.166414+00:00",
+  "response_headers": {
+    "Accept-Ranges": "none",
+    "Alt-Svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+    "Connection": "close",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Wed, 16 Dec 2026 20:42:08 GMT",
+    "Server": "ESF",
+    "Server-Timing": "gfet4t7; dur=299",
+    "Transfer-Encoding": "chunked",
+    "Vary": "Origin,Accept-Encoding",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-XSS-Protection": "0",
+    "x-cloudaicompanion-trace-id": "redacted-trace-id"
+  },
+  "status_code": 200,
+  "url": "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
+}

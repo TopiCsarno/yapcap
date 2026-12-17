@@ -2,6 +2,7 @@
 
 mod badges;
 mod detail;
+mod group_card;
 mod settings;
 
 use self::badges::{

@@ -69,7 +69,7 @@ LOAD_CODE_ASSIST_URL = f"{_BASE}:loadCodeAssist"
 FETCH_MODELS_URL = f"{_BASE}:fetchAvailableModels"
 QUOTA_URL = f"{_BASE}:retrieveUserQuotaSummary"
 
-USER_AGENT = "antigravity"
+USER_AGENT = "antigravity/cli/1.5.29"
 
 IDE_METADATA = {
     "ideType": "ANTIGRAVITY",

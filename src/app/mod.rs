@@ -192,6 +192,7 @@ pub enum Message {
     SetProviderEnabled(ProviderId, bool),
     ToggleAccountSelection(ProviderId, String),
     ToggleAccountPanelFlag(ProviderId, String),
+    TogglePinnedQuotaGroup(ProviderId, String),
     PageProviderAccount(PagerDirection),
     PageProviderViewport(PagerDirection),
     DeleteAccount(ProviderId, String),
@@ -554,6 +555,9 @@ impl AppModel {
             }
             Message::ToggleAccountPanelFlag(provider, account_id) => {
                 return Some(self.handle_toggle_account_panel_flag(provider, &account_id));
+            }
+            Message::TogglePinnedQuotaGroup(provider, group) => {
+                return Some(self.toggle_pinned_quota_group(provider, group));
             }
             Message::DeleteAccount(provider, account_id) => {
                 return Some(self.delete_account(provider, &account_id));

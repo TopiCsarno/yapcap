@@ -1,11 +1,12 @@
 use super::super::provider_assets::app_icon_handle;
+use super::group_card::{group_panel_state, usage_group_card};
 use super::{
-    Message, PROVIDER_CARD_SPACING, PROVIDER_GROUP_PADDING, PROVIDER_GROUP_SPACING, PopupRoute,
-    account_action_button, account_label_text, apply_alpha, badge_destructive, badge_neutral,
-    badge_success, badge_warning, badge_with_tooltip, card, clamp_account_page,
-    component_card_background, component_container_style, component_divider_color,
-    component_hover_color, component_on_color, detected_without_accounts, info_block,
-    pager_account_label, plan_badge, provider_icon_handle, provider_icon_variant, provider_summary,
+    Message, PROVIDER_CARD_SPACING, PopupRoute, account_action_button, account_label_text,
+    apply_alpha, badge_destructive, badge_neutral, badge_success, badge_warning,
+    badge_with_tooltip, card, clamp_account_page, component_card_background,
+    component_container_style, component_divider_color, component_hover_color, component_on_color,
+    detected_without_accounts, info_block, pager_account_label, plan_badge, provider_icon_handle,
+    provider_icon_variant, provider_summary,
 };
 use crate::app::PagerDirection;
 use crate::config::{Config, UsageAmountFormat};
@@ -174,7 +175,12 @@ fn account_body_items<'a>(
         if account.is_some_and(|account| account.health == ProviderHealth::Error) {
             items.extend(provider_status_info(provider, state, account, detection));
         }
-        items.extend(window_sections(snapshot, config));
+        let in_panel = account.is_some_and(|account| {
+            config
+                .panel_account_ids(account.provider)
+                .contains(&account.account_id)
+        });
+        items.extend(window_sections(snapshot, config, in_panel));
         match snapshot.provider {
             ProviderId::Claude => {
                 if let Some(extra) = snapshot.extra_usage.as_ref() {
@@ -311,7 +317,7 @@ fn usage_card<'a>(items: Vec<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-fn component_card_style(theme: &cosmic::Theme) -> widget::container::Style {
+pub(super) fn component_card_style(theme: &cosmic::Theme) -> widget::container::Style {
     let cosmic = theme.cosmic();
     let mut style = component_container_style(theme);
     style.background = Some(component_card_background(theme));
@@ -475,6 +481,7 @@ fn active_snapshot_for_account<'a>(
 fn window_sections<'a>(
     snapshot: &'a UsageSnapshot,
     config: &'a Config,
+    account_in_panel: bool,
 ) -> Vec<Element<'static, Message>> {
     let mut items = Vec::new();
     if zai_coding_plan_absent(snapshot.provider, &snapshot.windows) {
@@ -485,6 +492,8 @@ fn window_sections<'a>(
             None,
         ));
     }
+    let pinned_group = config.pinned_quota_group(snapshot.provider);
+    let selection = snapshot.quota_group_selection(pinned_group, chrono::Utc::now());
     let mut windows = snapshot.windows.iter().peekable();
     while let Some(window) = windows.next() {
         let Some(group) = window.group.as_deref() else {
@@ -499,7 +508,14 @@ fn window_sections<'a>(
         while let Some(next) = windows.next_if(|next| next.group.as_deref() == Some(group)) {
             sections.push(usage_section_content(next, snapshot.provider, config));
         }
-        items.push(usage_group_card(group, sections));
+        let panel_state =
+            group_panel_state(selection.as_ref(), group, pinned_group, account_in_panel);
+        items.push(usage_group_card(
+            snapshot.provider,
+            group,
+            sections,
+            panel_state,
+        ));
     }
     items
 }
@@ -508,35 +524,6 @@ fn zai_coding_plan_absent(provider: ProviderId, windows: &[UsageWindow]) -> bool
     provider == ProviderId::Zai
         && !windows.is_empty()
         && windows.iter().all(|window| window.label == "MCP")
-}
-
-fn usage_group_card(
-    group: &str,
-    sections: Vec<Element<'static, Message>>,
-) -> Element<'static, Message> {
-    let mut content = column![widget::text(group.to_string()).size(18)]
-        .spacing(PROVIDER_GROUP_SPACING)
-        .width(Length::Fill);
-    for section in sections {
-        content = content.push(section);
-    }
-    container(content)
-        .width(Length::Fill)
-        .padding(PROVIDER_GROUP_PADDING / 2.0)
-        .style(group_card_style)
-        .into()
-}
-
-fn group_card_style(theme: &cosmic::Theme) -> widget::container::Style {
-    let cosmic = theme.cosmic();
-    let mut style = component_card_style(theme);
-    style.border.width = 1.0;
-    style.border.color = cosmic
-        .background(theme.transparent)
-        .component
-        .divider
-        .into();
-    style
 }
 
 fn usage_section_content(

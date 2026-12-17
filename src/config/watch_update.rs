@@ -47,6 +47,10 @@ impl Config {
             "command_code_enablement" => {
                 self.command_code_enablement = update.command_code_enablement;
             }
+            "pinned_quota_groups" => {
+                self.pinned_quota_groups
+                    .clone_from(&update.pinned_quota_groups);
+            }
             "log_level" => self.log_level.clone_from(&update.log_level),
             _ => return false,
         }
@@ -354,6 +358,23 @@ mod tests {
         assert_eq!(config.selected_grok_account_ids, ["grok-1"]);
         assert_eq!(config.grok_managed_accounts[0].id, "grok-1");
         assert_eq!(config.codex_enablement, ProviderEnablement::Auto);
+    }
+
+    #[test]
+    fn applies_pinned_quota_groups_watcher_key() {
+        let mut config = Config::default();
+        let mut update = Config::default();
+        update.toggle_pinned_quota_group(
+            crate::model::ProviderId::Antigravity,
+            "Gemini Models".to_string(),
+        );
+
+        config.apply_watcher_update(update, &["pinned_quota_groups"]);
+
+        assert_eq!(
+            config.pinned_quota_group(crate::model::ProviderId::Antigravity),
+            Some("Gemini Models")
+        );
     }
 
     #[test]

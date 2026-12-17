@@ -7,6 +7,7 @@ use cosmic::cosmic_config::{
 };
 use dirs::{cache_dir, state_dir};
 use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 #[cfg(test)]
@@ -119,6 +120,8 @@ pub struct Config {
     pub panel_command_code_account_ids: Vec<String>,
     #[serde(default)]
     pub command_code_managed_accounts: Vec<ManagedCommandCodeAccountConfig>,
+    #[serde(default)]
+    pub pinned_quota_groups: BTreeMap<ProviderId, String>,
     pub log_level: String,
 }
 
@@ -179,6 +182,7 @@ impl Default for Config {
             selected_command_code_account_ids: Vec::new(),
             panel_command_code_account_ids: Vec::new(),
             command_code_managed_accounts: Vec::new(),
+            pinned_quota_groups: BTreeMap::new(),
             log_level: "info".to_string(),
         }
     }
@@ -260,6 +264,22 @@ impl Config {
         let changed = *enablement != explicit;
         *enablement = explicit;
         changed
+    }
+
+    #[must_use]
+    pub fn pinned_quota_group(&self, provider: ProviderId) -> Option<&str> {
+        self.pinned_quota_groups
+            .get(&provider)
+            .map(String::as_str)
+            .filter(|group| !group.is_empty())
+    }
+
+    pub fn toggle_pinned_quota_group(&mut self, provider: ProviderId, group: String) {
+        if self.pinned_quota_group(provider) == Some(group.as_str()) {
+            self.pinned_quota_groups.remove(&provider);
+        } else {
+            self.pinned_quota_groups.insert(provider, group);
+        }
     }
 }
 
@@ -645,6 +665,7 @@ pub fn write_changed_config_entries(
         selected_command_code_account_ids,
         panel_command_code_account_ids,
         command_code_managed_accounts,
+        pinned_quota_groups,
         log_level,
     } = new;
 
@@ -710,6 +731,7 @@ pub fn write_changed_config_entries(
     set_changed!(selected_command_code_account_ids);
     set_changed!(panel_command_code_account_ids);
     set_changed!(command_code_managed_accounts);
+    set_changed!(pinned_quota_groups);
     set_changed!(log_level);
 
     tx.commit()

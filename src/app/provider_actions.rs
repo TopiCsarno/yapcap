@@ -611,6 +611,26 @@ impl AppModel {
         }
     }
 
+    pub(super) fn toggle_pinned_quota_group(
+        &mut self,
+        provider: ProviderId,
+        group: String,
+    ) -> Task<Message> {
+        let previous = self.config.pinned_quota_group(provider).map(str::to_owned);
+        self.write_config(|new_config| {
+            new_config.toggle_pinned_quota_group(provider, group);
+        });
+        let current = self.config.pinned_quota_group(provider);
+        tracing::info!(
+            process_id = %self.process_info.id,
+            provider = provider.label(),
+            previous_group = ?previous,
+            pinned_group = ?current,
+            "pinned quota group toggled"
+        );
+        Task::none()
+    }
+
     pub(super) fn toggle_account_selection(
         &mut self,
         provider: ProviderId,

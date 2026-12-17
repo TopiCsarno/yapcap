@@ -21,6 +21,7 @@ pub(in crate::app) fn panel_cells<'a>(state: &'a AppState, config: &Config) -> V
             continue;
         };
         let flagged = config.panel_account_ids(provider);
+        let pinned_group = config.pinned_quota_group(provider);
         for account in state.accounts_for(provider) {
             if !flagged.contains(&account.account_id) {
                 continue;
@@ -32,7 +33,7 @@ pub(in crate::app) fn panel_cells<'a>(state: &'a AppState, config: &Config) -> V
             cells.push(PanelCell {
                 account,
                 layout: applet_bar_layout(
-                    snapshot.and_then(|snapshot| snapshot.applet_windows()),
+                    snapshot.and_then(|snapshot| snapshot.applet_windows(pinned_group, now)),
                     now,
                     config.usage_amount_format,
                 ),

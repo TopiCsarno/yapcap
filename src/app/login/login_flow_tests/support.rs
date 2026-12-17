@@ -57,6 +57,8 @@ pub(super) fn test_app() -> AppModel {
         zai_login_handle: None,
         command_code_login: None,
         command_code_login_handle: None,
+        vibe_login: None,
+        vibe_login_handle: None,
     }
 }
 
@@ -68,6 +70,8 @@ pub(super) fn isolated_xdg(name: &str) -> (crate::test_support::TestEnv, PathBuf
     ));
     env.set("XDG_STATE_HOME", &state_root);
     env.set("XDG_CONFIG_HOME", &state_root);
+    env.set("VIBE_HOME", state_root.join("vibe-home"));
+    env.remove("MISTRAL_API_KEY");
     (env, state_root)
 }
 

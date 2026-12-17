@@ -21,6 +21,7 @@ impl Config {
             ProviderId::OpenCodeGo => &self.panel_opencode_go_account_ids,
             ProviderId::Grok => &self.panel_grok_account_ids,
             ProviderId::CommandCode => &self.panel_command_code_account_ids,
+            ProviderId::Vibe => &self.panel_vibe_account_ids,
         }
     }
 
@@ -38,6 +39,7 @@ impl Config {
             ProviderId::OpenCodeGo => &mut self.panel_opencode_go_account_ids,
             ProviderId::Grok => &mut self.panel_grok_account_ids,
             ProviderId::CommandCode => &mut self.panel_command_code_account_ids,
+            ProviderId::Vibe => &mut self.panel_vibe_account_ids,
         }
     }
 }
@@ -83,6 +85,7 @@ pub(super) fn panel_account_ids_key(provider: ProviderId) -> &'static str {
         ProviderId::OpenCodeGo => "panel_opencode_go_account_ids",
         ProviderId::Grok => "panel_grok_account_ids",
         ProviderId::CommandCode => "panel_command_code_account_ids",
+        ProviderId::Vibe => "panel_vibe_account_ids",
     }
 }
 

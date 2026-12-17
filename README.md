@@ -2,7 +2,7 @@
 
 # YapCap
 
-**A native COSMIC panel applet that tracks AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, GitHub Copilot, Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, and Grok.**
+**A native COSMIC panel applet that tracks AI coding quota for Codex, Claude Code, Cursor, Antigravity, Gemini, GitHub Copilot, Minimax, Z.AI Coding Plan, Kimi for Coding, OpenCode Go, Command Code, Grok, and Mistral Vibe.**
 
 <img src="resources/screenshots/screenshot-hero.png" alt="YapCap panel applet" width="780" />
 
@@ -35,11 +35,12 @@ YapCap lives in your COSMIC panel and shows how much of your AI coding quota you
     - **OpenCode Go** — API key usage tracking with 5-hour, weekly, and monthly windows
     - **Command Code** — extra credits and service-reported 5-hour/weekly limits with reset times
     - **Grok** — subscription usage shown as a weekly window + available prepaid credits
+    - **Mistral Vibe** — monthly Vibe Code allowance with reset time, via API key
 - 👥 **Multi-account support** — add, switch, and remove accounts per provider. The popup pages through stored accounts one at a time, while accounts marked for panel visibility can appear side-by-side as compact panel cells.
 - 🔎 **Automatic discovery** — detected providers appear automatically, provider availability updates live, and an empty setup opens Manage providers. Gemini remains opt-in and must be enabled manually.
-- 🔐 **In-app login** — guided browser login for Codex, Claude, Antigravity, Gemini, Copilot, and Grok; API-key forms for Minimax, Z.AI, Kimi, and OpenCode Go; browser sign-in, API-key fallback, and explicit CLI import for Command Code; Cursor scans the local IDE state.
+- 🔐 **In-app login** — guided browser login for Codex, Claude, Antigravity, Gemini, Copilot, and Grok; API-key forms for Minimax, Z.AI, Kimi, OpenCode Go, and Mistral Vibe; browser sign-in, API-key fallback, and explicit CLI import for Command Code; Cursor scans the local IDE state.
 - 🔑 **OpenCode integration** — compatible keys can optionally prefill Minimax, Z.AI, Kimi, and OpenCode Go forms; Codex and Copilot offer explicit OAuth imports. Credentials are copied only after confirmation and are never synchronized with OpenCode.
-- ✅ **Active badge** — matches the host account for Codex, Claude, Cursor, Gemini, OpenCode Go, and Grok. Minimax and Kimi only mark legacy environment-source accounts when the corresponding environment key is present. Copilot, Antigravity, Z.AI, and Command Code have no host Active badge.
+- ✅ **Active badge** — matches the host account for Codex, Claude, Cursor, Gemini, OpenCode Go, Grok, and Mistral Vibe. Minimax and Kimi only mark legacy environment-source accounts when the corresponding environment key is present. Copilot, Antigravity, Z.AI, and Command Code have no host Active badge.
 - ⚙️ **Configurable panel** — logo+bars, bars only, logo+%, or %-only; used/left toggle; relative or absolute reset times.
 
 ## Screenshots
@@ -183,7 +184,7 @@ just install
 
 Each provider supports multiple accounts. Select its popup tab and open **Manage accounts** on the account card, or use the setup action when no account has been added yet.
 
-- **Add account** — starts Codex, Claude, Antigravity, Gemini, or Grok browser OAuth, GitHub Copilot device login, Minimax/Z.AI/Kimi/OpenCode Go API-key entry, or Cursor IDE scanning. Claude asks you to paste the browser's authorization code back into YapCap. Grok also offers explicit import from the Grok CLI.
+- **Add account** — starts Codex, Claude, Antigravity, Gemini, or Grok browser OAuth, GitHub Copilot device login, Minimax/Z.AI/Kimi/OpenCode Go/Mistral Vibe API-key entry, or Cursor IDE scanning. Claude asks you to paste the browser's authorization code back into YapCap. Grok also offers explicit import from the Grok CLI.
 - **Switch account** — select an account row or use the account card's arrows to change the active account shown in the popup. This does not switch the host tool's account or its Active badge.
 - **Remove account** — deletes only YapCap's copy of the credentials. Provider accounts and host app configs are never touched.
 
@@ -196,7 +197,7 @@ which accounts appear in the panel. If no accounts are marked for panel
 display, the panel shows the YapCap app icon. Disabling a provider clears its
 panel marks, and re-enabling it does not restore them.
 
-Codex, Claude, Cursor, Antigravity, and Gemini keep at most one account per provider identity. Copilot keeps at most one account per GitHub numeric user id and displays the current GitHub username. Minimax, Z.AI, Kimi, and OpenCode Go use unique user-provided labels and reject duplicate API keys.
+Codex, Claude, Cursor, Antigravity, and Gemini keep at most one account per provider identity. Copilot keeps at most one account per GitHub numeric user id and displays the current GitHub username. Minimax, Z.AI, Kimi, OpenCode Go, and Mistral Vibe use unique user-provided labels and reject duplicate API keys.
 
 ### Antigravity
 
@@ -243,6 +244,27 @@ Plan usage as unavailable rather than fabricating token or weekly usage. OAuth,
 alternate endpoints or hosts, region/team/promotional scopes, and fixed monthly
 duration are not supported.
 
+### Mistral Vibe
+
+Enable **Mistral Vibe** in **Manage providers**, select its popup tab, and enter
+a Mistral API key through the account setup action. Keys prefill from the
+`MISTRAL_API_KEY` environment variable or `$VIBE_HOME/.env` (default
+`~/.vibe/.env`). YapCap stores the key under
+`<state-root>/yapcap/vibe-accounts/<id>/api_key.txt` and only non-secret
+metadata in COSMIC configuration. Detection uses the `.vibe` directory marker,
+and the host Active badge matches the stored key against `MISTRAL_API_KEY` or
+`$VIBE_HOME/.env`.
+
+Usage comes from the La Plateforme billing endpoints used by the official
+Mistral Vibe CLI: `GET https://api.mistral.ai/v1/billing/budget` (monthly Vibe
+Code allowance `usage_percentage`, `initial_budget`, and `reset_at`) and
+`GET https://api.mistral.ai/v1/billing/subscription` (optional plan name). The
+budget endpoint requires an API key with the `see_org_inference_usage`
+permission; a key without it shows a clear error instead of a re-login prompt
+or percentage, and organisations without a positive Vibe allowance report no
+usage data. These are the current parser's assumptions, not independently
+verified quota guarantees.
+
 ## Panel styles
 
 Configured under **Settings** (the header's gear icon):
@@ -284,7 +306,7 @@ YapCap stores provider credentials under YapCap-owned account storage and calls 
 | --- | --- |
 | `~/.config/cosmic/io.github.TopiCsarno.YapCap/v600/` | Settings (provider toggles, accounts, display options) |
 | `~/.cache/yapcap/snapshots.json` | Former cached usage state; current builds leave it on disk but do not load it |
-| `~/.local/state/yapcap/<provider>-accounts/` | Managed credential copies (`<provider>` is one of `codex`, `claude`, `cursor`, `antigravity`, `gemini`, `copilot`, `minimax`, `zai`, `kimi`, `opencode-go`, `command-code`, `grok`) |
+| `~/.local/state/yapcap/<provider>-accounts/` | Managed credential copies (`<provider>` is one of `codex`, `claude`, `cursor`, `antigravity`, `gemini`, `copilot`, `minimax`, `zai`, `kimi`, `opencode-go`, `command-code`, `grok`, `vibe`) |
 | `~/.local/state/yapcap/logs/yapcap.log.YYYY-MM-DD` | Daily log output at the full level |
 
 When stderr is not a terminal, as in the panel, YapCap writes only warnings and errors there, so the system journal stays quiet. Set `RUST_LOG` to override the level for both stderr and the log file.

@@ -31,6 +31,8 @@
       <li xml:lang="pl">Śledzenie zużycia Gemini: limity Pro, Flash i Lite</li>
       <li>Minimax and Kimi for Coding API-key usage tracking</li>
       <li xml:lang="pl">Śledzenie zużycia Minimax i Kimi for Coding klucze API</li>
+      <li>Moonshot Platform credit balance in USD for Kimi accounts</li>
+      <li xml:lang="pl">Saldo środków Moonshot Platform w USD dla kont Kimi</li>
       <li>Z.AI Coding Plan API-key usage tracking with five-hour, weekly, and optional MCP windows</li>
       <li xml:lang="pl">Śledzenie zużycia Z.AI Coding Plan przy użyciu klucza API, z limitami pięciogodzinnymi, tygodniowymi i opcjonalnymi limitami MCP</li>
       <li>OpenCode Go API-key usage tracking with 5 Hour, Weekly, and Monthly windows</li>
